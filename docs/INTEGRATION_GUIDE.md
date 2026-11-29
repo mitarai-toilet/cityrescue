@@ -7,6 +7,36 @@
 IntegrationService → DispatchProvider → 输出校验与版本复核 → 调度历史/响应。
 Replay、run 包装及 provenance 是后端内部上下文，不是新增公共实体字段。
 
+## 当前集成版本与启动
+
+集成分支为 `integration/v0.2`。C 以 `d4a1fe4a6120baba71bc4a200417b220f0dd5315`
+合并，D 的 Provider 与已核验的 `2c6981d8f797141a190546a35ca723a2d951454c` 内容一致，
+算法和可复用测试取自 `317fd70`、`977bef5`。
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.configured_app:create_configured_app --factory --host 127.0.0.1 --port 8000
+.\.venv\Scripts\python.exe -m pytest -q tests
+.\.venv\Scripts\python.exe -m pytest -q member_c
+```
+
+从仓库根目录启动，默认读取 `data/fixtures/synthetic_campus/`。可在启动前设置
+`CITYRESCUE_DATA_DIR` 为含空间文件与情景文件的目录，路径可相对启动目录。C 与 E 读取同一目录，
+D 消费 E 提供的同一份空间数据和运行快照。Uvicorn 启动日志列出两个 Provider。
+正式四牌楼目录尚未完成验收。
+
+| 启动入口 | 灾害输出 | 调度 |
+| --- | --- | --- |
+| `backend.configured_app:create_configured_app --factory` | C 洪涝教学模型或地震固定影响生成，`simulation/synthetic` | D NetworkX 根据当前快照实时计算 |
+| `backend.app:app` | 中期 `fixture_replay/synthetic` | E 中期固定案例 |
+
+C 模型仍保留多帧输出。HTTP 运行只发布最后一帧符合 step_min 的快照，合成用例为第
+60 分钟。时间轴或快照切换须单独约定读取和版本更新方式。地震影响、水深和建筑风险用于教学推演。
+
+当前 `POST /api/v1/dispatch` 重新计算当前快照下的待处理任务。另有进行中任务算法
+`replan_active(snapshot, spatial, vehicles, events, previous_result)`。后续 HTTP 交接需
+讨论同运行的历史索引 `previous_dispatch_index`、客户端已知版本、原车辆确认节点和
+`assigned`/ `in_progress` 任务状态。通过 E 的编排层复核版本与历史归属后才能写入结果。
+
 ## C 接口与接入
 
 实现 `backend.simulation.SimulationProvider` 的同步方法：
@@ -71,7 +101,7 @@ spatial 包含 Campus、Node、Road、Building；车辆/任务分别符合 vehic
 后端对副本修改和失败结果提供隔离，无法回滚 Provider 自己产生的外部副作用。
 
 默认 FixtureDispatchProvider 严格匹配合成洪涝及单车单任务的两个案例，其他输入 501。
-案例位于 `backend/fixtures/dispatch_cases.json`；未实现 D 的算法或真实动态重规划。
+案例位于 `backend/fixtures/dispatch_cases.json`。D 的算法使用上方算法入口。
 
 ## 异常和失败隔离
 
@@ -100,7 +130,7 @@ open 只撤销人工层，不消除灾害 closed。版本比较/更新在同一�
 调度计算在锁外，保存前再检查版本；计算期间变更则返回 409，不记录过期结果。
 内存状态仅适用于单 app/单 worker，重启/reload 丢失运行和历史，不提供持久化或跨进程一致性。
 
-## 运行、测试与真实 HTTP 演示
+## 中期固定案例演示
 
 仓库根目录终端一前台启动服务，结束时 Ctrl+C：
 
@@ -131,8 +161,8 @@ git diff --check
 - D：可导入适配器、正常/封路/不可达/无车用例、确定性策略、ETA/风险定义。
 - E：配置 Provider、保留输入输出和并发校验，组织两车三任务的真实集成验收。
 
-中期完整救援演示仍需前端展示、C 的真实状态输出、D 的真实路线/调度和跨模块联调。
-当前通过证明接口与固定案例调用链，不代表真实灾害、真实路径算法或全系统验收。
+下一阶段可用合成校园开展 C、D 联合业务验收。正式演示仍需 A 的四牌楼数据、
+B 的正式接口适配以及跨模块联调。
 
 ## 本轮执行记录
 

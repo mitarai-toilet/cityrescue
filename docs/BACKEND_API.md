@@ -16,12 +16,24 @@ RoadState 的 `state_version` 目前为可选非负整数，DispatchResult/Expla
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn backend.app:app --reload
+.\.venv\Scripts\python.exe -m uvicorn backend.configured_app:create_configured_app --factory --host 127.0.0.1 --port 8000
 ```
 
 默认地址 `http://127.0.0.1:8000`；交互文档 `/docs`，机器规范 `/openapi.json`。
 所有新增接口的 OpenAPI 成功响应直接使用冻结的 JSON Schema；服务器返回前执行标准
 Schema 校验与引用检查，不再维护另一套字段模型。
+
+算法入口同时使用 C 的 `CProvider` 和 D 的 `networkx_dispatch_v1`。创建运行返回
+`mode: simulation`、`data_origin: synthetic`，调度成功包装返回
+`provider: networkx_dispatch_v1`。默认数据仍为合成校园。可设置
+`$env:CITYRESCUE_DATA_DIR = 'data/fixtures/synthetic_campus'` 指定目录，相对路径以启动
+目录为准。空间查询、灾害模型和调度使用同一套资产 ID；数据错误返回 503。
+中期固定案例使用 `uvicorn backend.app:app` 启动，其返回 `fixture_replay` 和
+`fixture_dispatch`，可运行原 PowerShell 演示脚本。下文日期标注的旧验收数据对应中期基线。
+
+算法模式沿用现有情景、运行状态、封路/解封、历史及 `POST /api/v1/dispatch`。
+按当前版本重复提交普通调度请求可计算新版路线。进行中任务的 `/api/v1/dispatch/replan`
+及多时间片查询本轮未开放。
 
 ## 接口
 
@@ -85,23 +97,19 @@ roads.geojson、buildings.geojson。这些是合成占位数据，不代表任�
 ## 后续集成
 
 已实现：只读空间文件加载、规范校验、引用与重复 ID 检查、校园/路网查询。
-尚未实现：真实校园授权数据接入、灾害计算、真实调度/动态重规划、运行持久化、AI 调用。
-目前具备运行内存存储、人工封路与固定匹配调度接口。
-
-下一轮建议 C/E 先约定 flood/earthquake 参数的服务层校验，沿用冻结 Scenario 输入；
-由 C 输出 RoadState/BuildingState，E 在运行包装层绑定 run_id/state_version，
-先验证对象引用和同快照唯一道路状态，再交给 D。任何实体字段调整须按冻结 PR 流程审批。
+算法模式已接入 C 的模型和 D 的路线计算。正式四牌楼数据、进行中任务重规划、运行持久化
+及 AI 解释仍待接入。任何实体字段调整须按冻结 PR 流程审批。
 
 ## 灾害状态管理 API
 
-本节是 2026-11-22 的后端接口设计决策，未修改冻结的公共实体 Schema。
-本轮已实现固定情景回放和进程内运行隔离，没有实现真实灾害模型。
+本节沿用 2026-11-22 的后端接口设计。算法模式用 C 计算快照，固定模式回放情景，
+两个入口均由 E 实现进程内运行隔离。
 
 | 方法与路径 | 请求/响应 |
 | --- | --- |
 | GET /api/v1/scenarios | 现有洪涝、地震 Scenario 数组 |
 | GET /api/v1/scenarios/{scenario_id} | 对应 Scenario 实体；不存在返回 404 |
-| POST /api/v1/simulation/runs | 创建回放运行；201 返回运行信息包装 |
+| POST /api/v1/simulation/runs | 创建回放或模型运行；201 返回运行信息包装 |
 | GET /api/v1/simulation/runs/{run_id} | 运行信息、当前版本和来源 |
 | GET /api/v1/simulation/runs/{run_id}/roads | 当前运行的 RoadState 数组 |
 | GET /api/v1/simulation/runs/{run_id}/buildings | 当前运行的 BuildingState 数组 |
@@ -165,7 +173,7 @@ OpenAPI 直接嵌入对应实体 Schema，并定义运行包装的必填字段�
 创建新运行不替换任何已有运行、不修改校园空间数据；无全局“当前运行”。
 GET 返回防御性副本，不改变版本。版本编号仅在 run_id 内比较，不能跨运行比较。
 人工封路入口对完整校验后的新快照作原子发布，每次覆盖层有效变化加 1，
-已实现版本冲突拦截；真实派车仍待 D 的算法集成。
+两个入口均保留版本冲突拦截。
 
 每个 FastAPI app 实例有一个 RunStore；锁保护原子发布和读取，防御性拷贝隔离调用方。
 所有 provider 输出通过验证后才进入发布点。尚无容量限制/淘汰策略，适用于短期单进程联调。
@@ -211,8 +219,7 @@ run_id 和运行版本由 E 的 RunStore 维护，C 不分配运行版本。
 
 ## 人工封路、版本冲突与调度集成
 
-本节为 E 的后端 API 决策，不更改冻结实体 Schema。分支为 `feature/E-api`，
-仅推送该分支，不自动合并 main。查询当前仓库及远程分支时，尚未发现 D 的算法实现。
+本节沿用 E 的后端 API 设计。D 的算法在独立的算法入口接入，公共实体 Schema 保持冻结。
 
 | 方法与路径 | 用途 |
 | --- | --- |
@@ -294,7 +301,7 @@ SIM-V1/SIM-E1 完整实体及完整道路快照匹配的两个案例：
 ETA 是该固定案例的行驶分钟值，不含风险惩罚。Provider 仅做完整输入匹配与结果选择，
 未实现最短路、能力匹配或最优派车。支持 open 恢复原始快照后再次匹配；
 其他车辆/事件、地震、额外封路、空间变化或任意不匹配输入返回 501
-`dispatch_input_not_supported`，不伪造成功结果。两车三任务算法尚未接入。
+`dispatch_input_not_supported`。两车三任务等算法用例使用算法入口。
 
 ### 端到端联调顺序
 
