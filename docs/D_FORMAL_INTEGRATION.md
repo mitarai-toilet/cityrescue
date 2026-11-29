@@ -34,6 +34,14 @@ python -m scripts.check_dispatch_integration --port 8000 --campus-id SEU-SPL --s
 
 ## A 正式数据包的只读预检
 
+`scripts.check_dispatch_package` 使用与 E 集成分支相同的校园加载器及冻结 Schema。把 A 的包解压到独立目录后，对该目录运行以下命令。它会报告缺失文件、加载错误和路网统计。可同时传入当前包的 `--from-node` 与 `--to-node`，额外检查单行方向下的拓扑可达性。加载失败或指定端点不可达时退出码为 2。
+
+```powershell
+python -m scripts.check_dispatch_package "<四牌楼数据目录>"
+```
+
+这一步检查文件与拓扑。调度验收还需用 C 的道路状态和 E 的接口运行上面的 HTTP 脚本。
+
 检查 [A 分支 938c59b](https://github.com/mitarai-toilet/cityrescue/commit/938c59b) 中的严格道路拓扑修复版压缩包。它含 1,616 个节点和 717 条路段。当前原包缺 `campus.json`、`buildings.geojson`，实际拓扑文件名为 `nodes_topology_strict.geojson`、`roads_topology_strict.geojson`。节点和道路仍附有冻结 Schema 未声明的源数据属性，原样加载首先报缺少 `campus.json`。
 
 本次仅在内存中投影出冻结字段。1,616 个节点、717 条路段均通过对应 Schema，且无缺失端点或几何端点不匹配。按本次预检设定排除 284 条带通行限制或不在机动车演示路型范围内的路段后，D 能从 `SEU-SPL-N00627` 到 `SEU-SPL-N00623`，使用 A 的原道路 ID `SEU-SPL-R00141-T001`。这是算法兼容性检查，正式路网的可通行集合及灾害状态由 A、C、E 确认。
