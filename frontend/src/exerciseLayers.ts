@@ -1,12 +1,12 @@
 import type { Map as MapLibreMap, GeoJSONSource } from 'maplibre-gl';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
-import type { Assignment, Building, Graph, RescueEvent, Snapshot, Vehicle } from './api';
+import type { Assignment, Building, Graph, MapState, RescueEvent, Vehicle } from './api';
 
 export const roadColors = { open: '#527f7b', caution: '#b76a18', closed: '#b54045', unknown: '#78888b' };
 
 export interface ExerciseLayers {
   graph: Graph;
-  run: Snapshot | null;
+  run: MapState | null;
   buildings: Building[];
   vehicles: Vehicle[];
   events: RescueEvent[];
