@@ -272,3 +272,24 @@ def test_replan_endpoint_uses_saved_assignment_and_rejects_invalid_history():
         assert 'SIM-R02' not in assignment['road_ids'] and assignment['eta_min'] > 0
         history = client.get(root + '/history').json()['dispatches']
         assert history == [initial.json(), result.json()]
+
+def test_unassigned_reasons_are_decided_by_provider(context):
+    snapshot, spatial, vehicles, events = context
+    provider = NetworkXDispatchProvider()
+    result = provider.dispatch(snapshot, spatial, vehicles, events)
+    unassigned, = result['unassigned_events']
+    assert result.unassigned_reasons == {unassigned: 'insufficient_vehicles'}
+    assert 'unassigned_reasons' not in result
+
+    unavailable = [dict(car, available_at_min=snapshot['time_min'] + 1) for car in vehicles]
+    assert provider.dispatch(snapshot, spatial, unavailable, events[:1]).unassigned_reasons == {
+        events[0]['event_id']: 'vehicles_unavailable',
+    }
+    policy = NetworkXDispatchProvider({events[0]['event_id']: ['test_capability']})
+    assert policy.dispatch(snapshot, spatial, vehicles, events[:1]).unassigned_reasons == {
+        events[0]['event_id']: 'capability_mismatch',
+    }
+    closed = dict(snapshot, roads=[dict(road, status='closed') for road in snapshot['roads']])
+    assert provider.dispatch(closed, spatial, vehicles, events[:1]).unassigned_reasons == {
+        events[0]['event_id']: 'route_unreachable',
+    }

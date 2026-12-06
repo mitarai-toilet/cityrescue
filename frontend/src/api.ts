@@ -66,6 +66,7 @@ export interface Assignment {
 }
 export interface Dispatch {
   provider: string;
+  unassigned_reasons?: Record<string, string>;
   result: {
     run_id: string;
     state_version: number;

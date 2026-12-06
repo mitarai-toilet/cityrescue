@@ -47,7 +47,15 @@ async (page, capture = async () => {}) => {
   const initial = await post(() => button('调度待处理任务').click(), '/dispatch');
   check(initial.provider === 'networkx_dispatch_v1' && initial.result.assignments.length === 2 &&
     initial.result.unassigned_events.length === 1 && inputs.vehicles.length === 2, 'Expected two cars, three tasks');
-  const first = initial.result.assignments[0];
+  const [first, other] = initial.result.assignments;
+  const [waiting] = initial.result.unassigned_events;
+  check(new Set(initial.result.assignments.map((a) => a.vehicle_id)).size === 2 &&
+    new Set(initial.result.assignments.map((a) => a.event_id)).size === 2, 'Duplicate assignment');
+  const sortedTasks = [...inputs.events].sort((a, b) => a.priority - b.priority || a.event_id.localeCompare(b.event_id));
+  check(first.event_id === sortedTasks[0].event_id && other.event_id === sortedTasks[1].event_id, 'Priority order changed');
+  check(initial.unassigned_reasons[waiting] === 'insufficient_vehicles', 'Missing provider reason');
+  await page.locator('.unassigned').filter({hasText:waiting}).getByText(/本轮可用车辆已分配完/).waitFor();
+  await result(other.event_id).getByRole('button', {name:'开始执行'}).click();
   const routeSelect = result(first.event_id).getByRole('combobox', {name: '查看路线上的路段'});
   check(JSON.stringify(await routeSelect.locator('option:not([disabled])').evaluateAll((options) => options.map((o) => o.value))) ===
     JSON.stringify(first.road_ids), 'Displayed roads differ from backend');
@@ -57,10 +65,17 @@ async (page, capture = async () => {}) => {
   await routeSelect.selectOption(road);
   const changed = await post(() => button('封闭道路').click(), floodPath + '/roads/' + road + '/close');
   check(changed.state_version === 1, 'Expected v1 after close');
+  check(!other.road_ids.includes(road), 'Expected a closure isolated to the first route');
+  await result(other.event_id).getByText('原路线仍可通行', {exact:true}).waitFor();
+  check(await result(other.event_id).getByRole('button', {name:'标记完成'}).isEnabled(), 'Other vehicle was incorrectly blocked');
   const after = await post(() => button('重规划 ' + first.event_id).click(), '/dispatch/replan');
   const rerouted = after.result.assignments[0];
   check(after.result.state_version === 1 && rerouted.vehicle_id === first.vehicle_id &&
     rerouted.event_id === first.event_id && rerouted.road_ids.length && !rerouted.road_ids.includes(road), 'Wrong active detour');
+  check(after.result.assignments.length === 1, 'Replan modified a second task');
+  const otherRoute = await result(other.event_id).getByRole('combobox', {name:'查看路线上的路段'})
+    .locator('option:not([disabled])').evaluateAll((options) => options.map((o) => o.value));
+  check(JSON.stringify(otherRoute) === JSON.stringify(other.road_ids), 'Other route changed');
   await result(first.event_id).getByText('旧路线 v0', {exact: false}).waitFor();
   await page.getByText('查看调度历史', {exact:true}).click();
   await page.locator('details').getByText('#2 · 路网 v1', {exact:true}).waitFor();
@@ -86,6 +101,9 @@ async (page, capture = async () => {}) => {
   const released = await post(() => button('调度待处理任务').click(), '/dispatch');
   check(released.result.assignments.length === 1 && released.result.assignments[0].vehicle_id === first.vehicle_id,
     'Completed vehicle should be the only released one');
+  await result(other.event_id).getByText('执行中', {exact:true}).waitFor();
+  const floodHistory = await json(floodPath + '/history');
+  check(floodHistory.dispatches[0].unassigned_reasons[waiting] === 'insufficient_vehicles', 'History lost provider diagnostic');
   const floodBeforeSwitch = await json(floodPath + '/state');
   await page.reload();
   await page.getByText('已恢复此标签页的演示任务', {exact: false}).waitFor();
@@ -103,6 +121,9 @@ async (page, capture = async () => {}) => {
   await page.getByRole('checkbox', {name: '模拟车辆全部不可用'}).check();
   const unavailable = await post(() => button('调度待处理任务').click(), '/dispatch');
   check(!unavailable.result.assignments.length && unavailable.result.unassigned_events.length === 1, 'Busy vehicles assigned');
+  const [unavailableEvent] = unavailable.result.unassigned_events;
+  check(unavailable.unassigned_reasons[unavailableEvent] === 'vehicles_unavailable', 'Missing availability diagnostic');
+  await page.locator('.unassigned').getByText(/当前所有车辆暂不可用/).waitFor();
   const disasterClosed = quakeState.roads.find((r) => r.status === 'closed').road_id;
   const external = await page.request.post(url(quakePath + '/roads/' + disasterClosed + '/close'), {data:{state_version:0}});
   check(external.ok(), 'External close failed');
@@ -125,6 +146,7 @@ async (page, capture = async () => {}) => {
   await result('B-E1').getByText('已分配').waitFor();
   const history = await json(quakePath + '/history');
   check(accepted.result.assignments.length === 1 && history.dispatches.length === 2, 'Duplicate or missing dispatch history');
-  return { flood: floodState.scenario_id, earthquake: quakeState.scenario_id, initial: first, rerouted,
+  return { campus: campus.campus.campus_id, waiting, reason: initial.unassigned_reasons[waiting],
+    unchangedVehicle: other, released: released.result.assignments[0], flood: floodState.scenario_id, earthquake: quakeState.scenario_id, initial: first, rerouted,
     unreachable: blocked.result.assignments[0], quakeHistory: history.dispatches.map((r) => r.result.state_version) };
 }

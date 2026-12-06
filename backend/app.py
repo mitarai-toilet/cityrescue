@@ -162,7 +162,9 @@ def create_app(data_directory: Path = DEFAULT_DATA, simulation_provider: Simulat
     integration = IntegrationService(store, spatial_loader, dispatcher)
     application.state.integration = integration
     dispatch_schema = {'type': 'object', 'required': ['provider', 'result'], 'properties': {
-        'provider': {'type': 'string'}, 'result': entity_schema('dispatch_result')}, 'additionalProperties': False}
+        'provider': {'type': 'string'}, 'result': entity_schema('dispatch_result'),
+        'unassigned_reasons': {'type': 'object', 'additionalProperties': {'type': 'string', 'minLength': 1}},
+    }, 'additionalProperties': False}
 
     @application.post('/api/v1/dispatch', responses=response(dispatch_schema))
     async def dispatch(body: DispatchRequest):

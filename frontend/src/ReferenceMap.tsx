@@ -58,7 +58,7 @@ function addReferenceLayers(map: MapLibreMap, data: ReferenceData) {
   updateLabels();
 }
 
-export default function ReferenceMap({ exercise, graph }: { exercise: ExerciseLayers | null; graph?: Graph }) {
+export default function ReferenceMap({ exercise, graph, buildings }: { exercise: ExerciseLayers | null; graph?: Graph; buildings?: ExerciseLayers['buildings'] }) {
   const target = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const current = useRef(exercise);
@@ -69,9 +69,14 @@ export default function ReferenceMap({ exercise, graph }: { exercise: ExerciseLa
   useEffect(() => {
     if (!target.current || (!exerciseMode && !graph)) return;
     const bounds = exerciseMode ? campusBounds : new LngLatBounds();
-    if (!exerciseMode) for (const node of graph!.nodes) {
-      const [longitude, latitude] = node.position.coordinates;
-      bounds.extend([longitude, latitude]);
+    if (!exerciseMode && graph) {
+      const extend = ([longitude, latitude]: Position) => bounds.extend([longitude, latitude]);
+      graph.nodes.forEach((node) => extend(node.position.coordinates));
+      graph.roads.forEach((road) => road.geometry.coordinates.forEach(extend));
+      buildings?.forEach(({geometry}) => {
+        const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
+        polygons.forEach((polygon) => polygon.forEach((ring) => ring.forEach(extend)));
+      });
     }
     const container = target.current;
     let map: MapLibreMap;
@@ -129,7 +134,7 @@ export default function ReferenceMap({ exercise, graph }: { exercise: ExerciseLa
       mapRef.current = null;
       map.remove();
     };
-  }, [graph]);
+  }, [graph, buildings]);
 
   useEffect(() => {
     const map = mapRef.current;

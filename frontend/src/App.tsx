@@ -8,6 +8,13 @@ import { applyDispatch, newBoard, readDraft, reserveVehicles, writeDraft } from 
 
 const statusNames: Record<RoadStatus, string> = { open: '正常', caution: '警戒', closed: '封闭' };
 const originNames = { synthetic: '合成数据', estimated: '估算数据', real: '真实数据' };
+const unassignedLabels: Record<string, string> = {
+  insufficient_vehicles: '本轮可用车辆已分配完',
+  vehicles_unavailable: '当前所有车辆暂不可用',
+  capability_mismatch: '当前可用车辆不具备任务所需能力',
+  route_unreachable: '具备所需能力的可用车辆无法到达任务点',
+  event_not_pending: '任务不处于待处理状态',
+};
 const emptyAssignments: Assignment[] = [];
 const taskStatus = { pending: '待处理', assigned: '已分配', in_progress: '执行中', completed: '已完成', unreachable: '不可达' };
 
@@ -101,8 +108,12 @@ function App() {
             record.result.state_version > (prior?.version ?? -1) &&
             assignment.vehicle_id === prior?.assignment?.vehicle_id;
         });
-        if (recovered.length) {
-          next = applyDispatch(next, { ...record, result: { ...record.result, assignments: recovered, unassigned_events: [] } }, []);
+        const unassigned = record.result.unassigned_events.filter((id) =>
+          statuses.get(id) === 'pending' && record.result.state_version >= (next.results[id]?.version ?? -1));
+        if (recovered.length || unassigned.length) {
+          next = applyDispatch(next, { ...record, result: {
+            ...record.result, assignments: recovered, unassigned_events: unassigned,
+          } }, next.vehicles);
         }
       }
       return next;
@@ -139,7 +150,11 @@ function App() {
       setScenarioId(scenarios[0]?.scenario_id ?? '');
       setNodeId(graph.nodes[0]?.node_id ?? '');
       setRoadId(graph.roads[0]?.road_id ?? '');
-      if (runId) {
+      if (runId && draft?.campusId !== graph.campus.campus_id) {
+        setRunId(null);
+        setBoard(newBoard());
+        setNeedsSync(false);
+      } else if (runId) {
         const restored = await recoverRun(runId);
         setScenarioId(restored.scenario_id);
         setNotice('已恢复此标签页的演示任务，并同步后端路网。');
@@ -148,7 +163,9 @@ function App() {
   }
 
   useEffect(() => { void loadCampus(); }, []);
-  useEffect(() => { writeDraft(runId, board); }, [runId, board]);
+  useEffect(() => {
+    if (data) writeDraft(runId, board, data.graph.campus.campus_id);
+  }, [runId, board, data]);
 
   function startRun() {
     if (!data) return;
@@ -184,7 +201,9 @@ function App() {
     event.preventDefault();
     if (!run || !nodeId || busy || needsSync) return;
     setBoard((existing) => {
-      const id = existing.events.filter((item) => item.event_id.startsWith('B-E')).length + 1;
+      const occupied = new Set([...existing.events, ...(data?.examples.events ?? [])].map((item) => item.event_id));
+      let id = 1;
+      while (occupied.has('B-E' + id)) id++;
       return { ...existing, events: [...existing.events,
         { event_id: `B-E${id}`, node_id: nodeId, priority, demand, status: 'pending' }] };
     });
@@ -195,7 +214,7 @@ function App() {
     if (!data) return;
     setBoard((existing) => ({ ...existing, events: [...existing.events, ...fixtureTasks.filter((task) =>
       !existing.events.some((event) => event.event_id === task.event_id))] }));
-    setNotice('已在校区路网上载入三项模拟求救任务。');
+    setNotice('已载入当前校园的演练任务。');
   }
 
   function changeRoad(close: boolean) {
@@ -217,8 +236,7 @@ function App() {
     return perform(async () => {
       const candidates = reserveVehicles(board, run.time_min, unavailable);
       const next = await api.dispatch(run, candidates, events.filter((event) => event.status === 'pending'));
-      setBoard((existing) => applyDispatch(existing, next, candidates,
-        candidates.every((vehicle) => vehicle.available_at_min > run.time_min)));
+      setBoard((existing) => applyDispatch(existing, next, candidates));
       await refreshRun(run.run_id);
       setNotice('调度结果已更新。');
     }, true);
@@ -231,14 +249,15 @@ function App() {
     setActiveNode(vehicles.find((vehicle) => vehicle.vehicle_id === vehicleId)?.node_id ?? '');
   }
 
+  const roadStates = new Map(run?.roads.map((item) => [item.road_id, item.status]));
+  const remainsPassable = (assignment?: Assignment) => Boolean(run && assignment?.outcome === 'assigned'
+    && assignment.road_ids.every((id) => roadStates.has(id) && roadStates.get(id) !== 'closed'));
+
   function changeTask(id: string, status: 'in_progress' | 'completed') {
     const task = events.find((event) => event.event_id === id);
     const assignment = results[id]?.assignment;
-    if (!task || !assignment || needsSync || (status === 'completed' &&
-      (task.status !== 'in_progress' || assignment.outcome !== 'assigned' ||
-        results[id].version !== run?.state_version))) return;
-    if (status === 'in_progress' && (task.status !== 'assigned' ||
-      results[id].version !== run?.state_version)) return;
+    if (!task || !assignment || needsSync || !remainsPassable(assignment)) return;
+    if (status === 'completed' ? task.status !== 'in_progress' : task.status !== 'assigned') return;
     setBoard((existing) => ({
       ...existing,
       events: existing.events.map((event) => event.event_id === id ? { ...event, status } : event),
@@ -286,9 +305,9 @@ function App() {
   const eventById = new Map(events.map((event) => [event.event_id, event]));
   const mapResults = taskResults.filter(([id]) => eventById.get(id)?.status !== 'completed');
   const currentRoutes = mapResults.flatMap(([, result]) =>
-    result.version === run?.state_version && result.assignment ? [result.assignment] : emptyAssignments);
+    result.assignment && remainsPassable(result.assignment) ? [result.assignment] : emptyAssignments);
   const previousRoutes = mapResults.flatMap(([, result]) => {
-    const route = result.version === run?.state_version ? result.previous?.assignment : result.assignment;
+    const route = remainsPassable(result.assignment) ? result.previous?.assignment : result.assignment;
     return route ? [route] : emptyAssignments;
   });
   const pending = events.filter((event) => event.status === 'pending');
@@ -320,7 +339,7 @@ function App() {
               {run && <label className="checkbox layer-switch"><input type="checkbox" checked={showExercise}
                 onChange={(event) => setShowExercise(event.target.checked)} />{exerciseMode ? '显示演练图层' : '显示运行图层'}</label>}
             </div>
-            <ReferenceMap graph={data?.graph} exercise={data && ((run && showExercise) || !exerciseMode) ? {
+            <ReferenceMap graph={data?.graph} buildings={data?.buildings} exercise={data && ((run && showExercise) || !exerciseMode) ? {
               graph: data.graph, buildings: data.buildings, run: showExercise ? run : null, vehicles: run ? vehicles : data.examples.vehicles,
               events: (run ? events : data.examples.events).filter((event) => event.status !== 'completed'),
               current: needsSync || !showExercise ? emptyAssignments : currentRoutes,
@@ -351,21 +370,22 @@ function App() {
               {dispatchHistory.length > 0 && <details>
                 <summary>查看调度历史</summary>
                 <ol className="task-list">
-                  {dispatchHistory.map(({ result: record }, index) => <li key={index}>
+                  {dispatchHistory.map(({ result: record, unassigned_reasons }, index) => <li key={index}>
                     <span>#{index + 1} · 路网 v{record.state_version}</span>
                     <span>{record.assignments.map((item) => item.event_id + ' / ' + item.vehicle_id +
                       (item.outcome === 'unreachable' ? '（不可达）' : '')).join('，') || '无车辆分配'}
-                    {record.unassigned_events.length > 0 && ' · 未分配 ' + record.unassigned_events.join('，')}</span>
+                    {record.unassigned_events.length > 0 && ' · 未分配 ' + record.unassigned_events.map((id) => unassigned_reasons?.[id] ? id + '（' + unassigned_reasons[id] + '）' : id).join('，')}</span>
                   </li>)}
                 </ol>
               </details>}
               {taskResults.length === 0 && <p className="muted">完成首次调度后，这里会显示车辆分配、路线和 ETA。</p>}
-              {taskResults.map(([id, { assignment, startNode, previous: old, version, noVehicles }]) => {
+              {taskResults.map(([id, { assignment, startNode, previous: old, version, unassignedReason }]) => {
                 const task = eventById.get(id);
                 const stale = needsSync || version !== run?.state_version;
                 const versionNote = stale ? ` · 路网 v${version} 的结果已过期` : '';
                 if (!assignment) return <p className="unassigned" key={id}>
-                  未分配：{id}{noVehicles ? ' · 当前所有车辆暂不可用' : ' · 请核对车辆可用性和路网连通性'}{versionNote}
+                  未分配：{id} · {unassignedReason ? unassignedLabels[unassignedReason] ?? '调度模块返回未识别原因' : '调度模块未提供原因'}
+                  {unassignedReason && <small>（{unassignedReason}）</small>}{versionNote}
                 </p>;
                 return <article className={`result${focusedId === id ? ' selected' : ''}`} key={id}>
                   <div>
@@ -379,7 +399,7 @@ function App() {
                       : assignment.road_ids.length ? `路线共 ${assignment.road_ids.length} 段` : '车辆已在求救节点'}</p>
                     {old && <p className="muted">旧路线 v{old.version}{old.startNode ? ` · 起点 ${old.startNode}` : ''}
                       {' · '}{old.assignment.road_ids.length} 段 · {eta(old.assignment.eta_min)}</p>}
-                    {!stale && task?.status !== 'completed' && assignment.road_ids.length > 0 && <label className="route-picker">
+                    {!needsSync && remainsPassable(assignment) && task?.status !== 'completed' && assignment.road_ids.length > 0 && <label className="route-picker">
                       查看路线上的路段
                       <select value={assignment.road_ids.includes(roadId) ? roadId : ''}
                         onChange={(event) => {
@@ -395,12 +415,14 @@ function App() {
                       </select>
                     </label>}
                     {stale && <p className="muted">路网 v{version} 的结果已过期</p>}
+                    {stale && !needsSync && <p className="muted">{remainsPassable(assignment)
+                      ? '原路线仍可通行' : '原路线当前不可通行'}</p>}
                   </div>
                   <div className="result-action">
                     <strong>{eta(assignment.eta_min)}</strong>
-                    {task?.status === 'assigned' && <button type="button" disabled={busy || stale || assignment.outcome === 'unreachable'}
+                    {task?.status === 'assigned' && <button type="button" disabled={busy || needsSync || !remainsPassable(assignment)}
                       onClick={() => changeTask(id, 'in_progress')}>开始执行</button>}
-                    {task?.status === 'in_progress' && <button type="button" disabled={busy || stale || assignment.outcome === 'unreachable'}
+                    {task?.status === 'in_progress' && <button type="button" disabled={busy || needsSync || !remainsPassable(assignment)}
                       onClick={() => changeTask(id, 'completed')}>标记完成</button>}
                   </div>
                 </article>;
@@ -484,7 +506,7 @@ function App() {
               </form>
               <button type="button" className="link-button" onClick={loadFixture}
                 disabled={!run || busy || needsSync || fixtureTasks.every((task) => events.some((event) => event.event_id === task.event_id))}>
-                载入三项演示任务
+                {fixtureTasks.length === 3 ? '载入三项演示任务' : '载入当前校园演练任务'}
               </button>
               {events.length > 0 && <ul className="task-list">
                 {events.map((event) => <li key={event.event_id}>

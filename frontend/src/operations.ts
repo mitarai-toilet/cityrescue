@@ -5,7 +5,7 @@ export interface TaskResult {
   assignment?: Assignment;
   startNode?: string;
   previous?: Pick<TaskResult, 'version' | 'startNode'> & { assignment: Assignment };
-  noVehicles?: boolean;
+  unassignedReason?: string;
 }
 
 export interface Board {
@@ -17,7 +17,7 @@ export interface Board {
 export const newBoard = (vehicles: Vehicle[] = []): Board => ({ events: [], vehicles, results: {} });
 
 const storageKey = exerciseMode ? 'cityrescue-b-jiulonghu-v1' : 'cityrescue-integrated-v1';
-export function readDraft(): { runId: string; board: Board } | null {
+export function readDraft(): { runId: string; campusId?: string; board: Board } | null {
   try {
     const raw = sessionStorage.getItem(storageKey);
     if (!raw) return null;
@@ -28,9 +28,9 @@ export function readDraft(): { runId: string; board: Board } | null {
   return null;
 }
 
-export function writeDraft(runId: string | null, board: Board) {
+export function writeDraft(runId: string | null, board: Board, campusId: string) {
   try {
-    if (runId) sessionStorage.setItem(storageKey, JSON.stringify({ runId, board }));
+    if (runId) sessionStorage.setItem(storageKey, JSON.stringify({ runId, board, campusId }));
     else sessionStorage.removeItem(storageKey);
   } catch { /* Persistence is limited to this browser tab. */ }
 }
@@ -45,7 +45,7 @@ export function reserveVehicles(board: Board, time: number, allUnavailable: bool
     ? { ...vehicle, available_at_min: Math.max(vehicle.available_at_min, time + 1) } : vehicle);
 }
 
-export function applyDispatch(board: Board, response: Dispatch, vehicles: Vehicle[], noVehicles = false): Board {
+export function applyDispatch(board: Board, response: Dispatch, vehicles: Vehicle[]): Board {
   const { assignments, unassigned_events, state_version: version } = response.result;
   const results = { ...board.results };
   for (const assignment of assignments) {
@@ -58,7 +58,7 @@ export function applyDispatch(board: Board, response: Dispatch, vehicles: Vehicl
       startNode: vehicles.find((vehicle) => vehicle.vehicle_id === assignment.vehicle_id)?.node_id,
     };
   }
-  for (const id of unassigned_events) results[id] = { version, noVehicles };
+  for (const id of unassigned_events) results[id] = { version, unassignedReason: response.unassigned_reasons?.[id] };
   const assigned = new Set(assignments.filter((assignment) => assignment.outcome === 'assigned')
     .map((assignment) => assignment.event_id));
   const events = board.events.map((event): RescueEvent =>

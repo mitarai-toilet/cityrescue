@@ -387,3 +387,7 @@ pwsh -NoProfile -File scripts/demo_backend.ps1 -BaseUrl http://127.0.0.1:8000
   浏览器刷新后使用该历史和标签页台账恢复。服务重启后内存运行及历史丢失。
 
 联合启动见 [前端说明](../frontend/README.md)。正式四牌楼数据切换和时间轴联动待验收。
+
+多车调度的 HTTP 包装可包含 unassigned_reasons。D 按未分配任务 ID 提供原始诊断码，版本化历史保留同一映射。冻结 DispatchResult 内的 unassigned_events 仍是 ID 数组。中期固定结果可以省略原因字段。界面只翻译 Provider 返回的原因，依次区分本轮车辆用尽、全部车辆暂不可用、能力不匹配、适配车辆无可通行路线，以及任务不处于待处理状态。道路版本变化后，旧结果仍保留原始版本。原路线只要所有道路仍可通行，对应任务可继续操作，受影响任务需按当前版本重规划。
+
+四牌楼配置与回归步骤见 [正式校园接入指南](SIPAILOU_INTEGRATION_GUIDE.md)。
