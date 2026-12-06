@@ -113,6 +113,7 @@ class RunStore:
         self._manual_closed = {}
         self._changes = {}
         self._dispatches = {}
+        self._evidence = {}
         self._lock = Lock()
 
     def scenarios(self):
@@ -177,6 +178,7 @@ class RunStore:
             self._manual_closed[run_id] = set()
             self._changes[run_id] = []
             self._dispatches[run_id] = []
+            self._evidence[run_id] = {}
             return deepcopy(snapshot)
 
     def get(self, run_id):
@@ -252,9 +254,31 @@ class RunStore:
                 raise HTTPException(409, detail={'code': 'dispatch_history_version_conflict'})
             return deepcopy(record)
 
-    def record_dispatch(self, run_id, version, record):
+    def dispatch_evidence(self, run_id, index):
+        with self._lock:
+            if run_id not in self._runs:
+                raise HTTPException(404, detail={'code': 'run_not_found'})
+            if not 0 <= index < len(self._dispatches[run_id]):
+                raise HTTPException(404, detail={'code': 'dispatch_history_not_found'})
+            return deepcopy(self._evidence[run_id][f'{run_id}-dispatch-{index}'])
+
+    def evidence(self, run_id, evidence_id):
+        with self._lock:
+            if run_id not in self._runs:
+                raise HTTPException(404, detail={'code': 'run_not_found'})
+            record = self._evidence[run_id].get(evidence_id)
+            if record is None:
+                raise HTTPException(404, detail={'code': 'evidence_not_found'})
+            return deepcopy(record)
+
+    def record_dispatch(self, run_id, version, record, context):
         # Provider execution may occur outside the lock. Recheck before publication
         # so a concurrent closure cannot make a stale result appear current.
         with self._lock:
             self._checked(run_id, version)
+            index = len(self._dispatches[run_id])
+            evidence_id = f'{run_id}-dispatch-{index}'
+            evidence = {'evidence_id': evidence_id, 'run_id': run_id, 'state_version': version,
+                        'dispatch_index': index, 'dispatch': record, **context}
+            self._evidence[run_id][evidence_id] = deepcopy(evidence)
             self._dispatches[run_id].append(deepcopy(record))

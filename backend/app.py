@@ -9,6 +9,7 @@ from backend.campus import CampusDataError, DEFAULT_DATA, entity_schema, load_ca
 from backend.simulation import FixtureSimulationProvider, RunStore, SimulationProvider
 from backend.dispatching import DispatchProvider, FixtureDispatchProvider, validate_inputs
 from backend.integration import IntegrationService
+from backend.explain import explain_dispatch
 
 
 class CreateRun(BaseModel):
@@ -157,6 +158,18 @@ def create_app(data_directory: Path = DEFAULT_DATA, simulation_provider: Simulat
     @application.get('/api/v1/simulation/runs/{run_id}/history')
     async def run_history(run_id: str):
         return store.history(run_id)
+
+    @application.get('/api/v1/simulation/runs/{run_id}/dispatches/{index}/explanation',
+                     responses=response(entity_schema('explain_result')))
+    async def dispatch_explanation(run_id: str, index: int):
+        evidence = store.dispatch_evidence(run_id, index)
+        prior_index = evidence['previous_dispatch_index']
+        previous = store.dispatch_evidence(run_id, prior_index) if prior_index is not None else None
+        return explain_dispatch(evidence, previous)
+
+    @application.get('/api/v1/simulation/runs/{run_id}/evidence/{evidence_id}')
+    async def dispatch_evidence(run_id: str, evidence_id: str):
+        return store.evidence(run_id, evidence_id)
 
     dispatcher = dispatch_provider if dispatch_provider is not None else FixtureDispatchProvider()
     integration = IntegrationService(store, spatial_loader, dispatcher)

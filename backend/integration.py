@@ -40,5 +40,8 @@ class IntegrationService:
                     or any(not isinstance(code, str) or not code for code in reasons.values())):
                 raise HTTPException(502, detail={'code': 'invalid_dispatch_provider_result'})
             wrapped['unassigned_reasons'] = reasons
-        self.store.record_dispatch(run_id, version, wrapped)
+        self.store.record_dispatch(run_id, version, wrapped, {
+            'snapshot': snapshot, 'vehicles': vehicles, 'events': events, 'roads': spatial['roads'],
+            'previous_dispatch_index': previous_dispatch_index,
+        })
         return wrapped
