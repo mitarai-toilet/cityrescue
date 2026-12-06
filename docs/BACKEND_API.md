@@ -32,7 +32,7 @@ Schema 校验与引用检查，不再维护另一套字段模型。
 `fixture_dispatch`，可运行原 PowerShell 演示脚本。下文日期标注的旧验收数据对应中期基线。
 
 算法模式沿用现有情景、运行状态、封路/解封、历史及 `POST /api/v1/dispatch`。
-按当前版本重复提交普通调度请求可计算新版路线。进行中任务使用 `POST /api/v1/dispatch/replan`，多时间片查询尚未开放。
+按当前版本重复提交普通调度请求可计算新版路线。进行中任务使用 `POST /api/v1/dispatch/replan`，洪涝可预览和手动切换计算时间片。
 
 ## 接口
 
@@ -197,7 +197,7 @@ def replay(self, scenario: dict) -> Replay: ...
 Scenario/RoadState/BuildingState，引用有效资产，无重复/矛盾状态，时间片一致。
 通过 `create_app(simulation_provider=provider)` 注入，不需要更改只读校园 API。
 run_id 和运行版本由 E 的 RunStore 维护，C 不分配运行版本。
-目前这个接口只定义同步单快照返回；Replay 支持明确的 mode/data_origin，
+Replay 返回初始快照，算法洪涝另含经过校验的较早帧；Replay 支持明确的 mode/data_origin，
 默认 `fixture_replay/synthetic` 不得直接复用于真实模型的标签。
 真实适配器可返回 `mode=simulation` 及对应来源，包装枚举已支持，实体 Schema 不变。
 
@@ -391,3 +391,27 @@ pwsh -NoProfile -File scripts/demo_backend.ps1 -BaseUrl http://127.0.0.1:8000
 多车调度的 HTTP 包装可包含 unassigned_reasons。D 按未分配任务 ID 提供原始诊断码，版本化历史保留同一映射。冻结 DispatchResult 内的 unassigned_events 仍是 ID 数组。中期固定结果可以省略原因字段。界面只翻译 Provider 返回的原因，依次区分本轮车辆用尽、全部车辆暂不可用、能力不匹配、适配车辆无可通行路线，以及任务不处于待处理状态。道路版本变化后，旧结果仍保留原始版本。原路线只要所有道路仍可通行，对应任务可继续操作，受影响任务需按当前版本重规划。
 
 四牌楼配置与回归步骤见 [正式校园接入指南](SIPAILOU_INTEGRATION_GUIDE.md)。
+
+## 第四阶段规则解释与洪涝时间片
+
+路径前缀为 /api/v1/simulation/runs/{run_id}。
+
+| 方法 | 路径 | 响应 |
+| --- | --- | --- |
+| GET | /dispatches/{index}/explanation | 冻结 v0.1 ExplainResult，index 为同一运行 history.dispatches 的零基索引 |
+| GET | /evidence/{evidence_id} | 当次调度固定的证据，包括原快照、车辆、任务、道路、结果及可选的上次调度索引 |
+| GET | /timeline | run_id、当前 time_min、state_version 与 times_min |
+| GET | /timeline/{time_min} | 指定分钟原始模型状态，含道路及建筑，供只读预览 |
+| POST | /timeline | 使用 JSON time_min、state_version 切换当前生效时间片，返回完整 /state 格式 |
+
+证据 ID 限定在运行内，重规划解释同时引用本次和上一次计算记录。解释从保存的状态生成，查询不会改变版本。
+运行、时间片、历史索引或证据不存在返回 404，版本过期返回 409 并携带 current_state_version，
+请求类型或范围不合法返回 422。
+
+合成洪涝有 0、10、20、30、40、50、60 分钟共 7 帧，创建时沿用最后一帧作为初始生效时间。
+GET 预览返回原始模型状态，不携带运行版本、不包含人工覆盖。POST 选中不同帧时加一版本，
+选中相同帧保持版本，两个操作都要求客户端版本匹配。已有人工封路随运行保留，原灾害禁行优先。
+历史包装中的 state_version 是当前运行版本，changes 仍只记录人工封路操作。它的最后一项
+可能早于时间片切换版本。原中期回放和算法地震仍只有一个可用时间片。
+
+最新浏览器接入步骤及真实 HTTP 示例见 [B 阶段四任务](B_STAGE4_INTEGRATION_TASKS.md)。

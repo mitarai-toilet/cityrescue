@@ -29,6 +29,10 @@ class DispatchRequest(VersionRequest):
     events: list[dict]
 
 
+class TimelineRequest(VersionRequest):
+    time_min: int = Field(ge=0, strict=True)
+
+
 class ReplanRequest(DispatchRequest):
     previous_dispatch_index: int = Field(ge=0, strict=True)
 
@@ -146,6 +150,19 @@ def create_app(data_directory: Path = DEFAULT_DATA, simulation_provider: Simulat
     @application.get("/api/v1/simulation/runs/{run_id}/state", responses=response(state_schema))
     async def run_state(run_id: str):
         return store.get(run_id)
+
+    @application.get('/api/v1/simulation/runs/{run_id}/timeline')
+    async def run_timeline(run_id: str):
+        return store.timeline(run_id)
+
+    @application.get('/api/v1/simulation/runs/{run_id}/timeline/{time_min}')
+    async def preview_time(run_id: str, time_min: int):
+        return store.preview_time(run_id, time_min)
+
+    @application.post('/api/v1/simulation/runs/{run_id}/timeline',
+                      responses={**response(state_schema), 409: {'description': 'State version conflict'}})
+    async def switch_time(run_id: str, body: TimelineRequest):
+        return store.switch_time(run_id, body.time_min, body.state_version)
 
     @application.post('/api/v1/simulation/runs/{run_id}/roads/{road_id}/close')
     async def close_road(run_id: str, road_id: str, body: VersionRequest):

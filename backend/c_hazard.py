@@ -32,9 +32,14 @@ class CProvider:
             frames = simulate(model_input, spatial["roads"], spatial["buildings"])
         except (TypeError, ValueError, KeyError) as exc:
             raise ProviderError("invalid_model_parameters", 400) from exc
-        # E publishes one step-aligned snapshot and assigns the run's version.
-        frame = next(f for f in reversed(frames) if f["time_min"] % scenario["step_min"] == 0)
-        roads = [{k: v for k, v in row.items() if k != "state_version"} for row in frame["road_states"]]
-        return Replay(deepcopy(scenario), frame["time_min"], roads, frame["building_states"],
-                      ["按情景参数计算；输出为教学推演，水深与建筑风险未经实测校准。"],
-                      mode="simulation", data_origin="synthetic")
+        # E assigns run versions. C's frame ordinal is local to the calculation.
+        aligned = [Replay(deepcopy(scenario), frame["time_min"],
+                          [{k: v for k, v in row.items() if k != "state_version"}
+                           for row in frame["road_states"]], frame["building_states"],
+                          ["按情景参数计算；输出为教学推演，水深与建筑风险未经实测校准。"],
+                          mode="simulation", data_origin="synthetic")
+                   for frame in frames if frame["time_min"] % scenario["step_min"] == 0]
+        latest = aligned[-1]
+        if scenario["hazard_type"] == "flood":
+            latest.earlier_frames = tuple(aligned[:-1])
+        return latest

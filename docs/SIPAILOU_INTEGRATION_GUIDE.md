@@ -6,7 +6,7 @@
 
 将 A 已验收的数据放在独立目录，保留原始 ID、坐标和已核验的来源标记。校区实体使用 campus.json，路网及建筑使用 nodes.geojson、roads.geojson、buildings.geojson。按 v0.1 冻结实体填写 GeoJSON properties，Node 点坐标由加载器转为 position。加载入口为 backend/campus.py。
 
-与 C 提供同目录的 flood_scenario.json 和 earthquake_scenario.json，两个 Scenario 的 campus_id 均等于 campus.json。明确区分教学演练参数和已核验测量值，如有显式地震影响道路，使用交付路网中存在的 ID。C Provider 由 backend/c_hazard.py 加载同一目录，当前 API 每次运行发布一个对齐快照。
+与 C 提供同目录的 flood_scenario.json 和 earthquake_scenario.json，两个 Scenario 的 campus_id 均等于 campus.json。明确区分教学演练参数和已核验测量值，如有显式地震影响道路，使用交付路网中存在的 ID。C Provider 由 backend/c_hazard.py 加载同一目录，洪涝运行可以预览多个对齐快照，每次只激活其中一个。
 
 与 D 按已验收 Node ID 另备 vehicles.json、events.json，两个文件均为实体数组。后端在 GET /api/v1/campus/dispatch-inputs 校验 Schema、唯一 ID 和节点引用。冻结 Event 没有任务能力字段。若演练确实需要能力策略，由团队为 D 另行约定，不写入公共实体。
 

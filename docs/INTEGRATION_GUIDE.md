@@ -29,8 +29,9 @@ D 消费 E 提供的同一份空间数据和运行快照。Uvicorn 启动日志�
 | `backend.configured_app:create_configured_app --factory` | C 洪涝教学模型或地震固定影响生成，`simulation/synthetic` | D NetworkX 根据当前快照实时计算 |
 | `backend.app:app` | 中期 `fixture_replay/synthetic` | E 中期固定案例 |
 
-C 模型仍保留多帧输出。HTTP 运行只发布最后一帧符合 step_min 的快照，合成用例为第
-60 分钟。时间轴或快照切换须单独约定读取和版本更新方式。地震影响、水深和建筑风险用于教学推演。
+E 保留 C 洪涝模型输出的全部对齐时间片，创建运行默认选中最后一帧，合成用例为第 60 分钟。
+预览只读取模型帧，切换生效帧则与封路共用版本锁和人工覆盖层。地震仍用单个生效时间片。
+地震影响、水深和建筑风险用于教学推演。
 
 当前 `POST /api/v1/dispatch` 重新计算当前快照下的待处理任务。另有进行中任务算法
 `replan_active(snapshot, spatial, vehicles, events, previous_result)`。正式 HTTP 入口使用
@@ -172,3 +173,9 @@ B 的正式接口适配以及跨模块联调。
 PowerShell 演示单独执行输出 PASS 和 UNCOVERED，退出码 0，随后完整回归再次通过。
 Python 编译、`git diff --check` 通过，冻结契约和空间数据未改。
 1 条警告是 Starlette 对 TestClient/httpx 的弃用提示，未升级依赖。
+
+## B 阶段四接入
+
+[解释面板和洪涝时间轴](B_STAGE4_INTEGRATION_TASKS.md)包含实际 HTTP 路径、样例和同步规则。
+E 原子保存每笔成功调度的证据，带输入及原快照，重规划也保存来源索引。证据与运行同寿命，
+进程重启后一起丢失。所有历史时间和风险展示以记录或 preview 的实际来源字段为准。
