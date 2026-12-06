@@ -58,25 +58,29 @@ function addReferenceLayers(map: MapLibreMap, data: ReferenceData) {
   updateLabels();
 }
 
-export default function ReferenceMap({ exercise, graph, buildings }: { exercise: ExerciseLayers | null; graph?: Graph; buildings?: ExerciseLayers['buildings'] }) {
+export default function ReferenceMap({ exercise, graph, buildings, graphUnavailable }: {
+  exercise: ExerciseLayers | null;
+  graph?: Graph;
+  buildings: ExerciseLayers['buildings'];
+  graphUnavailable: boolean;
+}) {
   const target = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const current = useRef(exercise);
   current.current = exercise;
+  const currentBuildings = useRef(buildings);
+  currentBuildings.current = buildings;
+  const mapGraph = exerciseMode ? undefined : graph;
   const fitRef = useRef<() => void>(() => {});
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 
   useEffect(() => {
-    if (!target.current || (!exerciseMode && !graph)) return;
+    if (!target.current || (!exerciseMode && !mapGraph)) return;
     const bounds = exerciseMode ? campusBounds : new LngLatBounds();
-    if (!exerciseMode && graph) {
+    if (mapGraph) {
       const extend = ([longitude, latitude]: Position) => bounds.extend([longitude, latitude]);
-      graph.nodes.forEach((node) => extend(node.position.coordinates));
-      graph.roads.forEach((road) => road.geometry.coordinates.forEach(extend));
-      buildings?.forEach(({geometry}) => {
-        const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
-        polygons.forEach((polygon) => polygon.forEach((ring) => ring.forEach(extend)));
-      });
+      mapGraph.nodes.forEach((node) => extend(node.position.coordinates));
+      mapGraph.roads.forEach((road) => road.geometry.coordinates.forEach(extend));
     }
     const container = target.current;
     let map: MapLibreMap;
@@ -97,7 +101,15 @@ export default function ReferenceMap({ exercise, graph, buildings }: { exercise:
     const controller = new AbortController();
     mapRef.current = map;
     fitRef.current = () => {
-      if (!bounds.isEmpty()) map.fitBounds(bounds, {
+      const fitBounds = bounds.isEmpty() ? new LngLatBounds() : new LngLatBounds(bounds.toArray());
+      if (mapGraph) {
+        const extend = ([longitude, latitude]: Position) => fitBounds.extend([longitude, latitude]);
+        currentBuildings.current.forEach(({ geometry }) => {
+          const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
+          polygons.forEach((polygon) => polygon.forEach((ring) => ring.forEach(extend)));
+        });
+      }
+      if (!fitBounds.isEmpty()) map.fitBounds(fitBounds, {
         padding: container.clientWidth > 580 ? 42 : 14, maxZoom: 16, duration: 0,
       });
     };
@@ -134,7 +146,7 @@ export default function ReferenceMap({ exercise, graph, buildings }: { exercise:
       mapRef.current = null;
       map.remove();
     };
-  }, [graph, buildings]);
+  }, [mapGraph]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -143,7 +155,9 @@ export default function ReferenceMap({ exercise, graph, buildings }: { exercise:
 
   return <div className="map-surface reference-surface">
     <div ref={target} className="map-canvas" aria-label={graph ? graph.campus.name + '地图' : '校园地图'} />
-    {status === 'loading' && <p className="map-fallback" role="status">正在加载校园地图…</p>}
+    {status === 'loading' && <p className="map-fallback" role="status">
+      {graphUnavailable && !exerciseMode ? '校园路网暂不可用，可在演练控制中重试。' : '正在加载校园地图…'}
+    </p>}
     {status === 'error' && <p className="map-fallback" role="status">
       地图渲染不可用。{exerciseMode && <a href={mapUrl} target="_blank" rel="noreferrer">在 OpenStreetMap 查看校区</a>}
     </p>}

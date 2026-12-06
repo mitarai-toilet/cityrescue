@@ -22,6 +22,10 @@ npm.cmd run dev -- --host 127.0.0.1
 正式模式保持 `VITE_CITYRESCUE_MODE` 未设置，部署静态构建时需要同源代理 /api。
 构建命令为 `npm.cmd run build`。正式浏览器检查位于 `checks/unified.browser.js`。
 
+校园路网就绪后会先显示地图。建筑、灾害情景和演练车辆与任务各自加载，失败时可在对应区块重试。没有演练输入时，仍可启动已加载的灾害情景、查看时间片和手动登记求救任务。车辆尚未加载时，派车操作不可用。
+
+可用 C 的部分四牌楼数据复验这条流程。按上方启动正式后端前，在仓库根目录执行 `$env:CITYRESCUE_DATA_DIR = (Join-Path $PWD 'member_c/sipailou/spl_campus')`，然后在 Edge 运行 `frontend/checks/partial-campus.browser.js`。该目录能提供真实片区路网、建筑和灾害情景，未提供车辆和任务输入。它用于验证部分接口可用时的前端行为。
+
 ### 洪涝时间轴与决策解释
 
 1. 「灾害情景」选择洪涝并启动。在地图下方「洪涝时间轴」点击任一时刻查看仿真记录。

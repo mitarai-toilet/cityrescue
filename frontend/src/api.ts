@@ -133,10 +133,11 @@ async function request<T>(path: string, body?: object, signal?: AbortSignal): Pr
 
 const runPath = (id: string) => '/simulation/runs/' + encodeURIComponent(id);
 export const api = {
-  graph: () => request<Graph>('/campus/graph'),
-  examples: () => request<ExerciseExamples>(exerciseMode ? '/exercise/examples' : '/campus/dispatch-inputs'),
-  buildings: () => request<Building[]>('/campus/buildings'),
-  scenarios: () => request<Scenario[]>('/scenarios'),
+  graph: (signal?: AbortSignal) => request<Graph>('/campus/graph', undefined, signal),
+  examples: (signal?: AbortSignal) =>
+    request<ExerciseExamples>(exerciseMode ? '/exercise/examples' : '/campus/dispatch-inputs', undefined, signal),
+  buildings: (signal?: AbortSignal) => request<Building[]>('/campus/buildings', undefined, signal),
+  scenarios: (signal?: AbortSignal) => request<Scenario[]>('/scenarios', undefined, signal),
   start: (scenario_id: string) => request<{ run_id: string }>('/simulation/runs', { scenario_id }),
   state: (id: string) => request<Snapshot>(runPath(id) + '/state'),
   history: (id: string) => request<History>(runPath(id) + '/history'),
