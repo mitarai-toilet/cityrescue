@@ -1,13 +1,13 @@
 from pathlib import Path
 import logging
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.campus import CampusDataError, DEFAULT_DATA, entity_schema, load_campus
+from backend.campus import CampusDataError, DEFAULT_DATA, entity_schema, load_campus, read_json
 from backend.simulation import FixtureSimulationProvider, RunStore, SimulationProvider
-from backend.dispatching import DispatchProvider, FixtureDispatchProvider
+from backend.dispatching import DispatchProvider, FixtureDispatchProvider, validate_inputs
 from backend.integration import IntegrationService
 
 
@@ -26,6 +26,11 @@ class DispatchRequest(VersionRequest):
     run_id: str = Field(min_length=1, strict=True)
     vehicles: list[dict]
     events: list[dict]
+
+
+class ReplanRequest(DispatchRequest):
+    previous_dispatch_index: int = Field(ge=0, strict=True)
+
 
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "cityrescue-api", "version": "0.1.0"}
@@ -72,6 +77,19 @@ def create_app(data_directory: Path = DEFAULT_DATA, simulation_provider: Simulat
     register("/api/v1/campus/graph", "graph", graph_schema)
 
     spatial_loader = lambda: load_campus(Path(data_directory))
+    @application.get("/api/v1/campus/dispatch-inputs")
+    async def dispatch_inputs():
+        spatial = spatial_loader()
+        vehicles = read_json(Path(data_directory) / "vehicles.json")
+        events = read_json(Path(data_directory) / "events.json")
+        if not isinstance(vehicles, list) or not isinstance(events, list):
+            raise CampusDataError("invalid_dispatch_data", "Expected arrays of vehicles and events")
+        try:
+            validate_inputs(spatial, vehicles, events, allow_empty=True)
+        except HTTPException as exc:
+            raise CampusDataError("invalid_dispatch_data", "Invalid vehicle or event dataset") from exc
+        return {"vehicles": vehicles, "events": events}
+
     store = RunStore(simulation_provider if simulation_provider is not None else FixtureSimulationProvider(Path(data_directory)), spatial_loader)
     # One store per app/worker. No global current run or implicit GET mutations.
     application.state.simulation_runs = store
@@ -149,6 +167,16 @@ def create_app(data_directory: Path = DEFAULT_DATA, simulation_provider: Simulat
     @application.post('/api/v1/dispatch', responses=response(dispatch_schema))
     async def dispatch(body: DispatchRequest):
         return integration.dispatch(body.run_id, body.state_version, body.vehicles, body.events)
+
+    @application.post('/api/v1/dispatch/replan', responses={
+        **response(dispatch_schema),
+        409: {'description': 'State version or historical dispatch conflict'},
+        501: {'description': 'The configured provider does not support active replanning'},
+    })
+    async def replan(body: ReplanRequest):
+        return integration.dispatch(body.run_id, body.state_version, body.vehicles, body.events,
+                                    previous_dispatch_index=body.previous_dispatch_index)
+
     return application
 
 

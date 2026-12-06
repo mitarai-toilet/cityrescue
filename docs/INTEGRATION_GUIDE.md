@@ -33,9 +33,9 @@ C 模型仍保留多帧输出。HTTP 运行只发布最后一帧符合 step_min 
 60 分钟。时间轴或快照切换须单独约定读取和版本更新方式。地震影响、水深和建筑风险用于教学推演。
 
 当前 `POST /api/v1/dispatch` 重新计算当前快照下的待处理任务。另有进行中任务算法
-`replan_active(snapshot, spatial, vehicles, events, previous_result)`。后续 HTTP 交接需
-讨论同运行的历史索引 `previous_dispatch_index`、客户端已知版本、原车辆确认节点和
-`assigned`/ `in_progress` 任务状态。通过 E 的编排层复核版本与历史归属后才能写入结果。
+`replan_active(snapshot, spatial, vehicles, events, previous_result)`。正式 HTTP 入口使用
+同运行的历史索引 `previous_dispatch_index`、客户端已知版本、原车辆确认节点和
+`assigned`/ `in_progress` 任务状态。E 的编排层复核版本与历史归属后写入结果。前端启动见 [前端说明](../frontend/README.md)。
 
 ## C 接口与接入
 

@@ -50,9 +50,9 @@ class FixtureDispatchProvider:
                                         'message': 'No real algorithm installed; input does not match a fixed dispatch case'})
 
 
-def validate_inputs(spatial, vehicles, events):
+def validate_inputs(spatial, vehicles, events, *, allow_empty=False):
     nodes = {node['node_id'] for node in spatial['nodes']}
-    if not vehicles or not events:
+    if not allow_empty and (not vehicles or not events):
         raise HTTPException(422, detail={'code': 'empty_dispatch_input'})
     for entity, records in (('vehicle', vehicles), ('event', events)):
         validator = Draft202012Validator(entity_schema(entity))

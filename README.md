@@ -1,6 +1,6 @@
 # cityrescue
 
-CITYRESCUE AI 是校园应急决策原型。当前后端可在合成校园上运行洪涝和地震情景、计算救援任务分配，并在人工封路后基于新版本重新调度。正式四牌楼数据和进行中任务重规划仍待接入。
+CITYRESCUE AI 提供合成校园上的洪涝、地震、调度与进行中重规划。九龙湖 OpenStreetMap 演练使用独立入口。
 
 ## 技术架构
 
@@ -36,7 +36,7 @@ CITYRESCUE AI 是校园应急决策原型。当前后端可在合成校园上运
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-中期固定案例以 `uvicorn backend.app:app` 启动。算法模式的数据目录和详细启动说明见 [Provider 集成指南](docs/INTEGRATION_GUIDE.md)。
+中期固定案例可使用 backend.app:app。统一运行和九龙湖独立演练见[前端说明](frontend/README.md)。
 
 ## 契约
 

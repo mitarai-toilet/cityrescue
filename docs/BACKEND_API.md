@@ -32,8 +32,7 @@ Schema 校验与引用检查，不再维护另一套字段模型。
 `fixture_dispatch`，可运行原 PowerShell 演示脚本。下文日期标注的旧验收数据对应中期基线。
 
 算法模式沿用现有情景、运行状态、封路/解封、历史及 `POST /api/v1/dispatch`。
-按当前版本重复提交普通调度请求可计算新版路线。进行中任务的 `/api/v1/dispatch/replan`
-及多时间片查询本轮未开放。
+按当前版本重复提交普通调度请求可计算新版路线。进行中任务使用 `POST /api/v1/dispatch/replan`，多时间片查询尚未开放。
 
 ## 接口
 
@@ -373,3 +372,18 @@ pwsh -NoProfile -File scripts/demo_backend.ps1 -BaseUrl http://127.0.0.1:8000
 2026-11-22 最终完整回归：**70 passed, 1 warning in 23.34s**，无失败、无跳过；
 其中新增 15 项集成测试。PowerShell 演示退出码 0，输出 PASS 及未覆盖真实算法的提示。
 唯一警告为既有 TestClient/httpx 弃用提示。编译与差异检查通过。
+
+
+## 统一前端新增使用的接口
+
+- GET /api/v1/campus/dispatch-inputs 读取当前校园目录下的 vehicles.json 和 events.json。
+  返回 vehicles、events 两个实体数组。后端验证冻结 Schema、唯一 ID 和节点引用。
+  缺失文件或不合规数据返回 503。这个接口提供初始数据，任务台账仍由当前浏览器标签页维护。
+- POST /api/v1/dispatch/replan 在普通调度请求上增加非负整数 previous_dispatch_index。
+  索引指向同一运行较旧版本的调度历史。事件需为 assigned 或 in_progress，
+  车辆 node_id 应为当前确认位置。沿用原车辆和任务。版本过期返回 409，历史索引无效返回
+  404。无路时返回 unreachable、空 route 和空 ETA。成功结果按本次状态版本追加至调度历史。
+- GET /api/v1/simulation/runs/{run_id}/history 返回该运行的封路和调度记录。
+  浏览器刷新后使用该历史和标签页台账恢复。服务重启后内存运行及历史丢失。
+
+联合启动见 [前端说明](../frontend/README.md)。正式四牌楼数据切换和时间轴联动待验收。
