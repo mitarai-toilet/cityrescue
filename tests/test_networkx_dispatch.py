@@ -272,3 +272,76 @@ def test_replan_endpoint_uses_saved_assignment_and_rejects_invalid_history():
         assert 'SIM-R02' not in assignment['road_ids'] and assignment['eta_min'] > 0
         history = client.get(root + '/history').json()['dispatches']
         assert history == [initial.json(), result.json()]
+
+
+def test_replan_pauses_vehicle_on_current_segment_until_node_is_confirmed():
+    app = create_app(dispatch_provider=NetworkXDispatchProvider())
+    with TestClient(app) as client:
+        run = client.post('/api/v1/simulation/runs', json={'scenario_id': 'SIM-FLOOD-01'}).json()
+        vehicles = read_json(DEFAULT_DATA / 'vehicles.json')
+        events = read_json(DEFAULT_DATA / 'events.json')[:1]
+        body = {'run_id': run['run_id'], 'state_version': 0, 'vehicles': vehicles, 'events': events}
+        initial = client.post('/api/v1/dispatch', json=body)
+        assert initial.status_code == 200, initial.text
+        first, = initial.json()['result']['assignments']
+        vehicle_id = first['vehicle_id']
+        occupied_road = first['road_ids'][0]
+        assert len(first['road_ids']) >= 2
+
+        base = f"/api/v1/simulation/runs/{run['run_id']}"
+        endpoint = '/api/v1/dispatch/replan'
+        events[0]['status'] = 'in_progress'
+        body.update(previous_dispatch_index=0, current_road_by_vehicle={vehicle_id: occupied_road})
+
+        def change_road(road_id, action, expected_status):
+            response = client.post(f'{base}/roads/{road_id}/{action}',
+                                   json={'state_version': body['state_version']})
+            assert response.status_code == 200, response.text
+            assert response.json()['road']['status'] == expected_status
+            body['state_version'] = response.json()['state_version']
+
+        def paused(reason_fragment):
+            response = client.post(endpoint, json=body)
+            assert response.status_code == 200, response.text
+            result = response.json()['result']
+            assert result['outcome'] == 'unreachable'
+            assert result['unassigned_events'] == []
+            assignment, = result['assignments']
+            assert assignment['vehicle_id'] == vehicle_id
+            assert assignment['event_id'] == first['event_id']
+            assert assignment['road_ids'] == [] and assignment['eta_min'] is None
+            assert occupied_road in assignment['reason'] and reason_fragment in assignment['reason']
+            return response.json()
+
+        # A newer version alone does not mean the vehicle has arrived at its next node.
+        change_road(first['road_ids'][1], 'close', 'closed')
+        waiting = paused('等待确认安全节点')
+        for location in ({'unknown-vehicle': occupied_road}, {'SIM-V2': occupied_road},
+                         {vehicle_id: 'unknown-road'}):
+            error = client.post(endpoint, json=dict(body, current_road_by_vehicle=location))
+            assert error.status_code == 400, error.text
+        events[0]['status'] = 'assigned'
+        error = client.post(endpoint, json=body)
+        assert error.status_code == 400, error.text
+        events[0]['status'] = 'in_progress'
+        assert client.get(base + '/history').json()['dispatches'] == [initial.json(), waiting]
+
+        # Use the latest waiting assignment, which keeps its binding even with no route.
+        body['previous_dispatch_index'] = 1
+        change_road(occupied_road, 'close', 'closed')
+        stopped = paused('暂停行驶，等待人工确认安全节点')
+
+        # Supply a freshly confirmed node and remove the mid-segment observation.
+        body['previous_dispatch_index'] = 2
+        change_road(first['road_ids'][1], 'open', 'open')
+        body.pop('current_road_by_vehicle')
+        vehicle = next(vehicle for vehicle in vehicles if vehicle['vehicle_id'] == vehicle_id)
+        vehicle['node_id'] = 'SIM-N2'
+        resumed = client.post(endpoint, json=body)
+        assert resumed.status_code == 200, resumed.text
+        assignment, = resumed.json()['result']['assignments']
+        assert assignment['vehicle_id'] == vehicle_id and assignment['event_id'] == first['event_id']
+        assert assignment['road_ids'] == [first['road_ids'][1]] and assignment['eta_min'] > 0
+        assert client.get(base + '/history').json()['dispatches'] == [
+            initial.json(), waiting, stopped, resumed.json(),
+        ]

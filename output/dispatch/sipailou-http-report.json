@@ -1,0 +1,102 @@
+{
+  "campus_id": "SEU-SPL-01",
+  "dispatch_checks": "passed",
+  "explanation_checks": {
+    "D-EXERCISE-SPL-flood": {
+      "run_id": "run-f6d069f1edc34d4d982522d3f497c0a1",
+      "dispatch_indexes": [
+        0,
+        2,
+        6
+      ],
+      "state_versions": [
+        0,
+        1,
+        5
+      ],
+      "evidence_ids": {
+        "original": "run-f6d069f1edc34d4d982522d3f497c0a1-dispatch-0",
+        "replanned": "run-f6d069f1edc34d4d982522d3f497c0a1-dispatch-2",
+        "unreachable": "run-f6d069f1edc34d4d982522d3f497c0a1-dispatch-6"
+      },
+      "manual_closed_road": "SEU-SPL-R00141-T005",
+      "before_eta_min": 1.1854500000000001,
+      "replanned_eta_min": 1.30302,
+      "unreachable_eta_min": null
+    },
+    "D-EXERCISE-SPL-earthquake": {
+      "run_id": "run-cd37796caebe4f35b4e587aa54978405",
+      "dispatch_indexes": [
+        0,
+        2,
+        6
+      ],
+      "state_versions": [
+        0,
+        1,
+        5
+      ],
+      "evidence_ids": {
+        "original": "run-cd37796caebe4f35b4e587aa54978405-dispatch-0",
+        "replanned": "run-cd37796caebe4f35b4e587aa54978405-dispatch-2",
+        "unreachable": "run-cd37796caebe4f35b4e587aa54978405-dispatch-6"
+      },
+      "manual_closed_road": "SEU-SPL-R00141-T005",
+      "before_eta_min": 1.1854500000000001,
+      "replanned_eta_min": 1.30302,
+      "unreachable_eta_min": null
+    }
+  },
+  "mid_segment_checks": {
+    "D-EXERCISE-SPL-flood": {
+      "run_id": "run-f93c42f08db84db2905f88821bdfc6ea",
+      "closed_occupied_road": "SEU-SPL-R00141-T005",
+      "state_versions": [
+        0,
+        1,
+        1
+      ],
+      "evidence_ids": [
+        "run-f93c42f08db84db2905f88821bdfc6ea-dispatch-0",
+        "run-f93c42f08db84db2905f88821bdfc6ea-dispatch-1",
+        "run-f93c42f08db84db2905f88821bdfc6ea-dispatch-2"
+      ],
+      "paused_eta_min": null,
+      "pause_reason": "车辆仍在已封闭路段 SEU-SPL-R00141-T005 上，暂停行驶，等待人工确认安全节点",
+      "confirmed_safe_node": "SEU-SPL-N00671",
+      "resumed_road_ids": [
+        "SEU-SPL-R00165-T003",
+        "SEU-SPL-R00164-T003",
+        "SEU-SPL-R00136-T002",
+        "SEU-SPL-R00153",
+        "SEU-SPL-R00154-T002"
+      ],
+      "resumed_eta_min": 1.1953799999999999
+    },
+    "D-EXERCISE-SPL-earthquake": {
+      "run_id": "run-9e54b9f55a0d4a0f8f1e9f1529959fad",
+      "closed_occupied_road": "SEU-SPL-R00141-T005",
+      "state_versions": [
+        0,
+        1,
+        1
+      ],
+      "evidence_ids": [
+        "run-9e54b9f55a0d4a0f8f1e9f1529959fad-dispatch-0",
+        "run-9e54b9f55a0d4a0f8f1e9f1529959fad-dispatch-1",
+        "run-9e54b9f55a0d4a0f8f1e9f1529959fad-dispatch-2"
+      ],
+      "paused_eta_min": null,
+      "pause_reason": "车辆仍在已封闭路段 SEU-SPL-R00141-T005 上，暂停行驶，等待人工确认安全节点",
+      "confirmed_safe_node": "SEU-SPL-N00671",
+      "resumed_road_ids": [
+        "SEU-SPL-R00165-T003",
+        "SEU-SPL-R00164-T003",
+        "SEU-SPL-R00136-T002",
+        "SEU-SPL-R00153",
+        "SEU-SPL-R00154-T002"
+      ],
+      "resumed_eta_min": 1.1953799999999999
+    }
+  }
+}

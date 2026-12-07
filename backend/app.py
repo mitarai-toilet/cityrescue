@@ -1,5 +1,6 @@
 from pathlib import Path
 import logging
+from typing import Annotated
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -28,8 +29,12 @@ class DispatchRequest(VersionRequest):
     events: list[dict]
 
 
+NonEmptyIdentifier = Annotated[str, Field(min_length=1, strict=True)]
+
+
 class ReplanRequest(DispatchRequest):
     previous_dispatch_index: int = Field(ge=0, strict=True)
+    current_road_by_vehicle: dict[NonEmptyIdentifier, NonEmptyIdentifier] = Field(default_factory=dict)
 
 
 def health() -> dict[str, str]:
@@ -158,12 +163,14 @@ def create_app(data_directory: Path = DEFAULT_DATA, simulation_provider: Simulat
 
     @application.post('/api/v1/dispatch/replan', responses={
         **response(dispatch_schema),
+        400: {'description': 'Invalid replanning input or current road reference'},
         409: {'description': 'State version or historical dispatch conflict'},
-        501: {'description': 'The configured provider does not support active replanning'},
+        501: {'description': 'The configured provider does not support the requested replanning mode'},
     })
     async def replan(body: ReplanRequest):
         return integration.dispatch(body.run_id, body.state_version, body.vehicles, body.events,
-                                    previous_dispatch_index=body.previous_dispatch_index)
+                                    previous_dispatch_index=body.previous_dispatch_index,
+                                    current_road_by_vehicle=body.current_road_by_vehicle)
 
     return application
 

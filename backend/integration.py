@@ -1,6 +1,7 @@
 """Single dispatch orchestration entry; providers receive isolated snapshots."""
 
 from copy import deepcopy
+from functools import partial
 
 from fastapi import HTTPException
 
@@ -14,7 +15,8 @@ class IntegrationService:
         self.spatial_loader = spatial_loader
         self.dispatcher = dispatcher
 
-    def dispatch(self, run_id, version, vehicles, events, *, previous_dispatch_index=None):
+    def dispatch(self, run_id, version, vehicles, events, *, previous_dispatch_index=None,
+                 current_road_by_vehicle=None):
         snapshot = self.store.checked_snapshot(run_id, version)
         spatial = self.spatial_loader()
         validate_inputs(spatial, vehicles, events)
@@ -30,6 +32,10 @@ class IntegrationService:
                 raise HTTPException(409, detail={'code': 'dispatch_provider_conflict'})
             if any(event['status'] not in ('assigned', 'in_progress') for event in events):
                 raise HTTPException(422, detail={'code': 'replan_requires_active_events'})
+            if current_road_by_vehicle:
+                if not getattr(self.dispatcher, 'supports_current_road_replan', False):
+                    raise HTTPException(501, detail={'code': 'provider_not_supported'})
+                replan = partial(replan, current_road_by_vehicle=deepcopy(current_road_by_vehicle))
             result = invoke(replan, *arguments, previous['result'])
         result = deepcopy(result)
         validate_result(result, snapshot, spatial, vehicles, events)

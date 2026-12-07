@@ -1,0 +1,297 @@
+{
+  "campusId": "SEU-SPL-01",
+  "browser": "158.0.4370.61",
+  "rounds": [
+    {
+      "round": 1,
+      "flood": {
+        "runId": "run-6a7dc1fef10143f0a234e43079c11b37",
+        "hazard": "flood",
+        "scenario": "D-EXERCISE-SPL-flood",
+        "original": {
+          "event_id": "D-SPL-E2",
+          "vehicle_id": "D-SPL-V1",
+          "road_ids": [
+            "SEU-SPL-R00141-T006",
+            "SEU-SPL-R00141-T005",
+            "SEU-SPL-R00141-T004",
+            "SEU-SPL-R00141-T003",
+            "SEU-SPL-R00141-T002"
+          ],
+          "eta_min": 0.41630999999999996,
+          "outcome": "assigned"
+        },
+        "detour": {
+          "event_id": "D-SPL-E2",
+          "vehicle_id": "D-SPL-V1",
+          "road_ids": [
+            "SEU-SPL-R00165-T002",
+            "SEU-SPL-R00137-T002",
+            "SEU-SPL-R00161",
+            "SEU-SPL-R00157",
+            "SEU-SPL-R00138",
+            "SEU-SPL-R00141-T002"
+          ],
+          "eta_min": 1.0115399999999999,
+          "outcome": "assigned"
+        },
+        "blocked": {
+          "event_id": "D-SPL-E2",
+          "vehicle_id": "D-SPL-V1",
+          "road_ids": [],
+          "eta_min": null,
+          "outcome": "unreachable",
+          "reason": "当前确认节点至事件节点无可通行路线"
+        },
+        "waitingEvent": "D-SPL-E3",
+        "detourVersion": 1,
+        "blockedVersion": 5,
+        "evidence": [
+          "run-6a7dc1fef10143f0a234e43079c11b37-dispatch-2",
+          "run-6a7dc1fef10143f0a234e43079c11b37-dispatch-1"
+        ]
+      },
+      "earthquake": {
+        "runId": "run-4285cede6ffe40aea3b14ca7a10642d8",
+        "hazard": "earthquake",
+        "scenario": "D-EXERCISE-SPL-earthquake",
+        "original": {
+          "event_id": "D-SPL-E2",
+          "vehicle_id": "D-SPL-V1",
+          "road_ids": [
+            "SEU-SPL-R00141-T006",
+            "SEU-SPL-R00141-T005",
+            "SEU-SPL-R00141-T004",
+            "SEU-SPL-R00141-T003",
+            "SEU-SPL-R00141-T002"
+          ],
+          "eta_min": 0.41630999999999996,
+          "outcome": "assigned"
+        },
+        "detour": {
+          "event_id": "D-SPL-E2",
+          "vehicle_id": "D-SPL-V1",
+          "road_ids": [
+            "SEU-SPL-R00165-T002",
+            "SEU-SPL-R00137-T002",
+            "SEU-SPL-R00161",
+            "SEU-SPL-R00157",
+            "SEU-SPL-R00138",
+            "SEU-SPL-R00141-T002"
+          ],
+          "eta_min": 1.0115399999999999,
+          "outcome": "assigned"
+        },
+        "blocked": {
+          "event_id": "D-SPL-E2",
+          "vehicle_id": "D-SPL-V1",
+          "road_ids": [],
+          "eta_min": null,
+          "outcome": "unreachable",
+          "reason": "当前确认节点至事件节点无可通行路线"
+        },
+        "waitingEvent": "D-SPL-E3",
+        "detourVersion": 1,
+        "blockedVersion": 5,
+        "evidence": [
+          "run-4285cede6ffe40aea3b14ca7a10642d8-dispatch-2",
+          "run-4285cede6ffe40aea3b14ca7a10642d8-dispatch-1"
+        ]
+      }
+    },
+    {
+      "round": 2,
+      "flood": {
+        "runId": "run-2b2a0ba9d8334c72b7466d8c650bb8a6",
+        "hazard": "flood",
+        "scenario": "D-EXERCISE-SPL-flood",
+        "original": {
+          "event_id": "D-SPL-E2",
+          "vehicle_id": "D-SPL-V1",
+          "road_ids": [
+            "SEU-SPL-R00141-T006",
+            "SEU-SPL-R00141-T005",
+            "SEU-SPL-R00141-T004",
+            "SEU-SPL-R00141-T003",
+            "SEU-SPL-R00141-T002"
+          ],
+          "eta_min": 0.41630999999999996,
+          "outcome": "assigned"
+        },
+        "detour": {
+          "event_id": "D-SPL-E2",
+          "vehicle_id": "D-SPL-V1",
+          "road_ids": [
+            "SEU-SPL-R00165-T002",
+            "SEU-SPL-R00137-T002",
+            "SEU-SPL-R00161",
+            "SEU-SPL-R00157",
+            "SEU-SPL-R00138",
+            "SEU-SPL-R00141-T002"
+          ],
+          "eta_min": 1.0115399999999999,
+          "outcome": "assigned"
+        },
+        "blocked": {
+          "event_id": "D-SPL-E2",
+          "vehicle_id": "D-SPL-V1",
+          "road_ids": [],
+          "eta_min": null,
+          "outcome": "unreachable",
+          "reason": "当前确认节点至事件节点无可通行路线"
+        },
+        "waitingEvent": "D-SPL-E3",
+        "detourVersion": 1,
+        "blockedVersion": 5,
+        "evidence": [
+          "run-2b2a0ba9d8334c72b7466d8c650bb8a6-dispatch-2",
+          "run-2b2a0ba9d8334c72b7466d8c650bb8a6-dispatch-1"
+        ]
+      },
+      "earthquake": {
+        "runId": "run-b9dad6783eeb4600a18c95e4149fc9ba",
+        "hazard": "earthquake",
+        "scenario": "D-EXERCISE-SPL-earthquake",
+        "original": {
+          "event_id": "D-SPL-E2",
+          "vehicle_id": "D-SPL-V1",
+          "road_ids": [
+            "SEU-SPL-R00141-T006",
+            "SEU-SPL-R00141-T005",
+            "SEU-SPL-R00141-T004",
+            "SEU-SPL-R00141-T003",
+            "SEU-SPL-R00141-T002"
+          ],
+          "eta_min": 0.41630999999999996,
+          "outcome": "assigned"
+        },
+        "detour": {
+          "event_id": "D-SPL-E2",
+          "vehicle_id": "D-SPL-V1",
+          "road_ids": [
+            "SEU-SPL-R00165-T002",
+            "SEU-SPL-R00137-T002",
+            "SEU-SPL-R00161",
+            "SEU-SPL-R00157",
+            "SEU-SPL-R00138",
+            "SEU-SPL-R00141-T002"
+          ],
+          "eta_min": 1.0115399999999999,
+          "outcome": "assigned"
+        },
+        "blocked": {
+          "event_id": "D-SPL-E2",
+          "vehicle_id": "D-SPL-V1",
+          "road_ids": [],
+          "eta_min": null,
+          "outcome": "unreachable",
+          "reason": "当前确认节点至事件节点无可通行路线"
+        },
+        "waitingEvent": "D-SPL-E3",
+        "detourVersion": 1,
+        "blockedVersion": 5,
+        "evidence": [
+          "run-b9dad6783eeb4600a18c95e4149fc9ba-dispatch-2",
+          "run-b9dad6783eeb4600a18c95e4149fc9ba-dispatch-1"
+        ]
+      }
+    },
+    {
+      "round": 3,
+      "flood": {
+        "runId": "run-e4bf09dd394f4ae3a7d867676e46e6b5",
+        "hazard": "flood",
+        "scenario": "D-EXERCISE-SPL-flood",
+        "original": {
+          "event_id": "D-SPL-E2",
+          "vehicle_id": "D-SPL-V1",
+          "road_ids": [
+            "SEU-SPL-R00141-T006",
+            "SEU-SPL-R00141-T005",
+            "SEU-SPL-R00141-T004",
+            "SEU-SPL-R00141-T003",
+            "SEU-SPL-R00141-T002"
+          ],
+          "eta_min": 0.41630999999999996,
+          "outcome": "assigned"
+        },
+        "detour": {
+          "event_id": "D-SPL-E2",
+          "vehicle_id": "D-SPL-V1",
+          "road_ids": [
+            "SEU-SPL-R00165-T002",
+            "SEU-SPL-R00137-T002",
+            "SEU-SPL-R00161",
+            "SEU-SPL-R00157",
+            "SEU-SPL-R00138",
+            "SEU-SPL-R00141-T002"
+          ],
+          "eta_min": 1.0115399999999999,
+          "outcome": "assigned"
+        },
+        "blocked": {
+          "event_id": "D-SPL-E2",
+          "vehicle_id": "D-SPL-V1",
+          "road_ids": [],
+          "eta_min": null,
+          "outcome": "unreachable",
+          "reason": "当前确认节点至事件节点无可通行路线"
+        },
+        "waitingEvent": "D-SPL-E3",
+        "detourVersion": 1,
+        "blockedVersion": 5,
+        "evidence": [
+          "run-e4bf09dd394f4ae3a7d867676e46e6b5-dispatch-2",
+          "run-e4bf09dd394f4ae3a7d867676e46e6b5-dispatch-1"
+        ]
+      },
+      "earthquake": {
+        "runId": "run-8ff35fcb23c14655a1fe5c73f8978508",
+        "hazard": "earthquake",
+        "scenario": "D-EXERCISE-SPL-earthquake",
+        "original": {
+          "event_id": "D-SPL-E2",
+          "vehicle_id": "D-SPL-V1",
+          "road_ids": [
+            "SEU-SPL-R00141-T006",
+            "SEU-SPL-R00141-T005",
+            "SEU-SPL-R00141-T004",
+            "SEU-SPL-R00141-T003",
+            "SEU-SPL-R00141-T002"
+          ],
+          "eta_min": 0.41630999999999996,
+          "outcome": "assigned"
+        },
+        "detour": {
+          "event_id": "D-SPL-E2",
+          "vehicle_id": "D-SPL-V1",
+          "road_ids": [
+            "SEU-SPL-R00165-T002",
+            "SEU-SPL-R00137-T002",
+            "SEU-SPL-R00161",
+            "SEU-SPL-R00157",
+            "SEU-SPL-R00138",
+            "SEU-SPL-R00141-T002"
+          ],
+          "eta_min": 1.0115399999999999,
+          "outcome": "assigned"
+        },
+        "blocked": {
+          "event_id": "D-SPL-E2",
+          "vehicle_id": "D-SPL-V1",
+          "road_ids": [],
+          "eta_min": null,
+          "outcome": "unreachable",
+          "reason": "当前确认节点至事件节点无可通行路线"
+        },
+        "waitingEvent": "D-SPL-E3",
+        "detourVersion": 1,
+        "blockedVersion": 5,
+        "evidence": [
+          "run-8ff35fcb23c14655a1fe5c73f8978508-dispatch-2",
+          "run-8ff35fcb23c14655a1fe5c73f8978508-dispatch-1"
+        ]
+      }
+    }
+  ]
+}

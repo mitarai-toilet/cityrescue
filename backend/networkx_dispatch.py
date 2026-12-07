@@ -12,6 +12,7 @@ from backend.providers import ProviderError
 
 class NetworkXDispatchProvider:
     name = 'networkx_dispatch_v1'
+    supports_current_road_replan = True
 
     def __init__(self, required_capabilities=None):
         # Event v0.1 has no capability requirement field. E may supply an explicit
@@ -131,8 +132,9 @@ class NetworkXDispatchProvider:
 
         return self._result(snapshot, assignments, unassigned)
 
-    def replan_active(self, snapshot, spatial, vehicles, events, previous_result):
-        """Replan assigned or in-progress events using their vehicles' confirmed nodes."""
+    def replan_active(self, snapshot, spatial, vehicles, events, previous_result, *,
+                      current_road_by_vehicle=None):
+        """Replan from confirmed nodes; pause vehicles still on a road segment."""
         try:
             Draft202012Validator(entity_schema('dispatch_result')).validate(previous_result)
         except ValidationError as exc:
@@ -148,6 +150,18 @@ class NetworkXDispatchProvider:
                 or len(set(previous.values())) != len(previous)):
             raise ProviderError('invalid_previous_dispatch', 400)
 
+        if current_road_by_vehicle is None:
+            current_road_by_vehicle = {}
+        if not isinstance(current_road_by_vehicle, dict):
+            raise ProviderError('invalid_replan_current_road', 400)
+        road_states = {state['road_id']: state['status'] for state in snapshot['roads']}
+        moving_vehicles = {previous.get(event['event_id']) for event in events
+                           if event['status'] == 'in_progress'} & vehicle_nodes.keys()
+        if not current_road_by_vehicle.keys() <= moving_vehicles or any(
+                not isinstance(road_id, str) or road_id not in road_states
+                for road_id in current_road_by_vehicle.values()):
+            raise ProviderError('invalid_replan_current_road', 400)
+
         assignments, unassigned = [], []
         for event in sorted(events, key=lambda item: (item['priority'], item['event_id'])):
             event_id = event['event_id']
@@ -157,11 +171,19 @@ class NetworkXDispatchProvider:
             vehicle_id = previous.get(event_id)
             if vehicle_id not in vehicle_nodes:
                 raise ProviderError('missing_replan_vehicle', 400)
-            route = self._route(graph, vehicle_nodes[vehicle_id], event['node_id'])
+            current_road_id = current_road_by_vehicle.get(vehicle_id)
+            if current_road_id is None:
+                route = self._route(graph, vehicle_nodes[vehicle_id], event['node_id'])
+                reason = '当前确认节点至事件节点无可通行路线'
+            else:
+                route = None
+                if road_states[current_road_id] == 'closed':
+                    reason = f'车辆仍在已封闭路段 {current_road_id} 上，暂停行驶，等待人工确认安全节点'
+                else:
+                    reason = f'车辆仍在路段 {current_road_id} 上，等待确认安全节点后重规划'
             assignment = {'event_id': event_id, 'vehicle_id': vehicle_id}
             if route is None:
-                assignment.update(road_ids=[], eta_min=None, outcome='unreachable',
-                                  reason='当前确认节点至事件节点无可通行路线')
+                assignment.update(road_ids=[], eta_min=None, outcome='unreachable', reason=reason)
             else:
                 _, road_ids, eta = route
                 assignment.update(road_ids=road_ids, eta_min=eta, outcome='assigned')

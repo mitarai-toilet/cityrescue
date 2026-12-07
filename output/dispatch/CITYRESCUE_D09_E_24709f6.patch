@@ -1,0 +1,137 @@
+diff --git a/backend/app.py b/backend/app.py
+--- a/backend/app.py
++++ b/backend/app.py
+@@ -1,5 +1,6 @@
+ from pathlib import Path
+ import logging
++from typing import Annotated
+
+ from fastapi import FastAPI, HTTPException, Request
+ from fastapi.responses import JSONResponse
+@@ -33,8 +34,12 @@
+     time_min: int = Field(ge=0, strict=True)
+
+
++NonEmptyIdentifier = Annotated[str, Field(min_length=1, strict=True)]
++
++
+ class ReplanRequest(DispatchRequest):
+     previous_dispatch_index: int = Field(ge=0, strict=True)
++    current_road_by_vehicle: dict[NonEmptyIdentifier, NonEmptyIdentifier] = Field(default_factory=dict)
+
+
+ def health() -> dict[str, str]:
+@@ -202,12 +207,14 @@
+
+     @application.post('/api/v1/dispatch/replan', responses={
+         **response(dispatch_schema),
++        400: {'description': 'Invalid replanning input or current road reference'},
+         409: {'description': 'State version or historical dispatch conflict'},
+-        501: {'description': 'The configured provider does not support active replanning'},
++        501: {'description': 'The configured provider does not support the requested replanning mode'},
+     })
+     async def replan(body: ReplanRequest):
+         return integration.dispatch(body.run_id, body.state_version, body.vehicles, body.events,
+-                                    previous_dispatch_index=body.previous_dispatch_index)
++                                    previous_dispatch_index=body.previous_dispatch_index,
++                                    current_road_by_vehicle=body.current_road_by_vehicle)
+
+     return application
+
+diff --git a/backend/integration.py b/backend/integration.py
+--- a/backend/integration.py
++++ b/backend/integration.py
+@@ -1,6 +1,7 @@
+ """Single dispatch orchestration entry; providers receive isolated snapshots."""
+
+ from copy import deepcopy
++from functools import partial
+
+ from fastapi import HTTPException
+
+@@ -14,7 +15,8 @@
+         self.spatial_loader = spatial_loader
+         self.dispatcher = dispatcher
+
+-    def dispatch(self, run_id, version, vehicles, events, *, previous_dispatch_index=None):
++    def dispatch(self, run_id, version, vehicles, events, *, previous_dispatch_index=None,
++                 current_road_by_vehicle=None):
+         snapshot = self.store.checked_snapshot(run_id, version)
+         spatial = self.spatial_loader()
+         validate_inputs(spatial, vehicles, events)
+@@ -30,6 +32,10 @@
+                 raise HTTPException(409, detail={'code': 'dispatch_provider_conflict'})
+             if any(event['status'] not in ('assigned', 'in_progress') for event in events):
+                 raise HTTPException(422, detail={'code': 'replan_requires_active_events'})
++            if current_road_by_vehicle:
++                if not getattr(self.dispatcher, 'supports_current_road_replan', False):
++                    raise HTTPException(501, detail={'code': 'provider_not_supported'})
++                replan = partial(replan, current_road_by_vehicle=deepcopy(current_road_by_vehicle))
+             result = invoke(replan, *arguments, previous['result'])
+         result = deepcopy(result)
+         validate_result(result, snapshot, spatial, vehicles, events)
+diff --git a/backend/networkx_dispatch.py b/backend/networkx_dispatch.py
+--- a/backend/networkx_dispatch.py
++++ b/backend/networkx_dispatch.py
+@@ -20,6 +20,7 @@
+
+ class NetworkXDispatchProvider:
+     name = 'networkx_dispatch_v1'
++    supports_current_road_replan = True
+
+     def __init__(self, required_capabilities=None):
+         # Event v0.1 has no capability requirement field. E may supply an explicit
+@@ -146,8 +147,9 @@
+
+         return DispatchWithReasons(self._result(snapshot, assignments, list(reasons)), reasons)
+
+-    def replan_active(self, snapshot, spatial, vehicles, events, previous_result):
+-        """Replan assigned or in-progress events using their vehicles' confirmed nodes."""
++    def replan_active(self, snapshot, spatial, vehicles, events, previous_result, *,
++                      current_road_by_vehicle=None):
++        """Replan from confirmed nodes; pause vehicles still on a road segment."""
+         try:
+             Draft202012Validator(entity_schema('dispatch_result')).validate(previous_result)
+         except ValidationError as exc:
+@@ -163,6 +165,18 @@
+                 or len(set(previous.values())) != len(previous)):
+             raise ProviderError('invalid_previous_dispatch', 400)
+
++        if current_road_by_vehicle is None:
++            current_road_by_vehicle = {}
++        if not isinstance(current_road_by_vehicle, dict):
++            raise ProviderError('invalid_replan_current_road', 400)
++        road_states = {state['road_id']: state['status'] for state in snapshot['roads']}
++        moving_vehicles = {previous.get(event['event_id']) for event in events
++                           if event['status'] == 'in_progress'} & vehicle_nodes.keys()
++        if not current_road_by_vehicle.keys() <= moving_vehicles or any(
++                not isinstance(road_id, str) or road_id not in road_states
++                for road_id in current_road_by_vehicle.values()):
++            raise ProviderError('invalid_replan_current_road', 400)
++
+         assignments, unassigned = [], []
+         for event in sorted(events, key=lambda item: (item['priority'], item['event_id'])):
+             event_id = event['event_id']
+@@ -172,11 +186,19 @@
+             vehicle_id = previous.get(event_id)
+             if vehicle_id not in vehicle_nodes:
+                 raise ProviderError('missing_replan_vehicle', 400)
+-            route = self._route(graph, vehicle_nodes[vehicle_id], event['node_id'])
++            current_road_id = current_road_by_vehicle.get(vehicle_id)
++            if current_road_id is None:
++                route = self._route(graph, vehicle_nodes[vehicle_id], event['node_id'])
++                reason = '当前确认节点至事件节点无可通行路线'
++            else:
++                route = None
++                if road_states[current_road_id] == 'closed':
++                    reason = f'车辆仍在已封闭路段 {current_road_id} 上，暂停行驶，等待人工确认安全节点'
++                else:
++                    reason = f'车辆仍在路段 {current_road_id} 上，等待确认安全节点后重规划'
+             assignment = {'event_id': event_id, 'vehicle_id': vehicle_id}
+             if route is None:
+-                assignment.update(road_ids=[], eta_min=None, outcome='unreachable',
+-                                  reason='当前确认节点至事件节点无可通行路线')
++                assignment.update(road_ids=[], eta_min=None, outcome='unreachable', reason=reason)
+             else:
+                 _, road_ids, eta = route
+                 assignment.update(road_ids=road_ids, eta_min=eta, outcome='assigned')
