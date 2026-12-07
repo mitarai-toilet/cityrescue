@@ -39,3 +39,13 @@ OSM 数据依据 Open Database License 1.0（ODbL）提供。再分发或公开�
 
 ## 6. 拓扑处理说明
 新版道路拓扑基于原始 OSM way 的有序 node ID 序列，仅在多个已选道路 way 共享的 OSM node ID 处进行切分，不以单纯的几何坐标相交推断连接。该处理改善数据结构的一致性，但不构成现场道路通行核验。
+
+## 7. 四牌楼正式数据包（data/campuses/seu_sipailou/）补充说明
+本节对应正式交付包 `data/campuses/seu_sipailou/`，与前述说明共同生效。
+
+1. **来源与时间戳**：节点与道路来自 2026-11-25T06:07:15Z 的 Overpass 抓取（拓扑严格修复版，1,616 节点 / 717 路段）；建筑轮廓来自 2026-12-07 的 Overpass 抓取（Overpass 原始响应存档于包内 `source/overpass_buildings_raw_2026-12-07.json`，可复现）。两次抓取均为 OpenStreetMap / Overpass API，许可同第 3 节（ODbL，署名 © OpenStreetMap contributors）。
+2. **建筑筛选口径**：仅保留质心落在 OSM relation「东南大学(四牌楼校区)」5 个边界外环内的建筑（边界环存档于包内 `source/campus_boundary_rings.geojson`）。边界环为 OSM 社区标注，不是学校官方测绘边界。
+3. **建筑高度**：113 栋中 106 栋 height_m 为空（OSM 无高度与层数标签）；7 栋按「OSM 层数 × 3.2 m」推算，标记于旁表 `buildings_osm_attributes.csv` 的 `height_estimated=1`。不存在任何实测高度。
+4. **命名**：88 栋使用 OSM name 标签；25 栋 OSM 无名称，主文件记为「未命名建筑」，原名与原始标签均在旁表。未命名不等于无名称。
+5. **verified 状态**：`campus.json` 的 `verified=false`。控制点现场核验尚未实施；在核验完成前，本数据包不作为实测精度声明使用。
+6. **通行权限**：access=private/permit/permissive 的 99 条路段属性已迁入旁表 `roads_osm_topology_attributes.csv`（含 access_review_status 列），核心文件保留 OSM 原始事实，不推断放行；禁行决策由后端/算法按旁表执行。天津路门（西门）连接状况的专项核查见包内 `VALIDATION_REPORT.md` 第 5.1 节。
