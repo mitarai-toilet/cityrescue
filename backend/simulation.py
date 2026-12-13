@@ -13,6 +13,7 @@ from jsonschema.exceptions import ValidationError
 
 from backend.campus import CampusDataError, entity_schema, load_campus, read_json
 from backend.providers import invoke
+from backend.road_access import RoadAccess
 
 
 @dataclass
@@ -106,9 +107,11 @@ class FixtureSimulationProvider:
 class RunStore:
     """App-local memory. Atomic publication and defensive copies isolate all readers."""
 
-    def __init__(self, provider: SimulationProvider, spatial_loader=load_campus):
+    def __init__(self, provider: SimulationProvider, spatial_loader=load_campus, access_loader=None):
         self.provider = provider
         self.spatial_loader = spatial_loader
+        self.access_loader = access_loader
+        self._access = {}
         self._runs = {}
         self._frames = {}
         self._manual_closed = {}
@@ -138,30 +141,36 @@ class RunStore:
         scenario = self.scenario(scenario_id)
         if params is not None and params != scenario["params"]:
             raise HTTPException(422, detail={"code": "unsupported_replay_parameters", "message": "Only exact fixture params are supported"})
-        replay = deepcopy(invoke(self.provider.replay, deepcopy(scenario)))
-        if not isinstance(replay, Replay) or not isinstance(replay.earlier_frames, tuple):
-            raise CampusDataError('invalid_simulation_data', 'Provider must return Replay')
         spatial = self.spatial_loader()
-        frames = {}
-        for frame in (*replay.earlier_frames, replay):
-            self._validate_frame(scenario, spatial, frame)
-            if frame.time_min in frames or (frame.mode, frame.data_origin) != (replay.mode, replay.data_origin):
-                raise CampusDataError('invalid_simulation_data', 'Duplicate time or inconsistent frame source')
-            frames[frame.time_min] = frame
+        access = self.access_loader(spatial) if self.access_loader else RoadAccess()
+        replay, frames = self.prepare_frames(scenario, spatial)
         with self._lock:
             run_id = "run-" + uuid4().hex
             while run_id in self._runs:
                 run_id = "run-" + uuid4().hex
             snapshot = {"run_id": run_id, "scenario_id": scenario_id, "state_version": 0,
                         "scenario": scenario}
-            snapshot = self._effective_snapshot(snapshot, replay, set(), 0)
+            snapshot = self.effective_snapshot(snapshot, replay, set(), 0, access.restricted)
             self._runs[run_id] = snapshot
+            self._access[run_id] = access
             self._frames[run_id] = frames
             self._manual_closed[run_id] = set()
             self._changes[run_id] = []
             self._dispatches[run_id] = []
             self._evidence[run_id] = {}
             return deepcopy(snapshot)
+
+    def prepare_frames(self, scenario, spatial):
+        replay = deepcopy(invoke(self.provider.replay, deepcopy(scenario)))
+        if not isinstance(replay, Replay) or not isinstance(replay.earlier_frames, tuple):
+            raise CampusDataError('invalid_simulation_data', 'Provider must return Replay')
+        frames = {}
+        for frame in (*replay.earlier_frames, replay):
+            self._validate_frame(scenario, spatial, frame)
+            if frame.time_min in frames or (frame.mode, frame.data_origin) != (replay.mode, replay.data_origin):
+                raise CampusDataError('invalid_simulation_data', 'Duplicate time or inconsistent frame source')
+            frames[frame.time_min] = frame
+        return replay, frames
 
     @staticmethod
     def _validate_frame(scenario, spatial, replay):
@@ -189,12 +198,16 @@ class RunStore:
                 or any(not isinstance(p, str) or not p for p in replay.provenance)):
             raise CampusDataError('invalid_simulation_data', 'Invalid provider context')
     @staticmethod
-    def _effective_snapshot(current, frame, manual, version):
+    def effective_snapshot(current, frame, manual, version, restricted):
         roads = []
         for base in frame.roads:
             state = {**base, 'state_version': version}
-            if state['road_id'] in manual and state['status'] != 'closed':
-                state.update(status='closed', source='manual', reason='Manual closure')
+            if state['status'] != 'closed':
+                if state['road_id'] in restricted:
+                    state.update(status='closed', source='baseline',
+                                 reason='Excluded by conservative exercise access policy')
+                elif state['road_id'] in manual:
+                    state.update(status='closed', source='manual', reason='Manual closure')
             roads.append(state)
         validate('road_state', roads)
         return {**current, 'time_min': frame.time_min, 'state_version': version,
@@ -247,7 +260,8 @@ class RunStore:
             current = self._checked(run_id, version)
             frame = self._frame(run_id, time_min)
             if time_min != current['time_min']:
-                current = self._effective_snapshot(current, frame, self._manual_closed[run_id], version + 1)
+                current = self.effective_snapshot(current, frame, self._manual_closed[run_id], version + 1,
+                                                  self._access[run_id].restricted)
                 self._runs[run_id] = current
             return deepcopy(current)
 
@@ -266,7 +280,8 @@ class RunStore:
                 else:
                     next_manual.discard(road_id)
                 new_version = version + 1
-                next_snapshot = self._effective_snapshot(current, frame, next_manual, new_version)
+                next_snapshot = self.effective_snapshot(current, frame, next_manual, new_version,
+                                                        self._access[run_id].restricted)
                 self._runs[run_id] = next_snapshot
                 self._manual_closed[run_id] = next_manual
                 self._changes[run_id].append({
@@ -317,10 +332,22 @@ class RunStore:
         # Provider execution may occur outside the lock. Recheck before publication
         # so a concurrent closure cannot make a stale result appear current.
         with self._lock:
-            self._checked(run_id, version)
+            current = self._checked(run_id, version)
             index = len(self._dispatches[run_id])
             evidence_id = f'{run_id}-dispatch-{index}'
+            frame = self._frame(run_id, current['time_min'])
+            access = self._access[run_id]
+            closures = {road['road_id']: [road.get('source', 'hazard')]
+                        for road in frame.roads if road['status'] == 'closed'}
+            for road_id in access.restricted:
+                closures.setdefault(road_id, []).append('access')
+            for road_id in sorted(self._manual_closed[run_id]):
+                sources = closures.setdefault(road_id, [])
+                if 'manual' not in sources:
+                    sources.append('manual')
             evidence = {'evidence_id': evidence_id, 'run_id': run_id, 'state_version': version,
-                        'dispatch_index': index, 'dispatch': record, **context}
+                        'dispatch_index': index, 'dispatch': record, **context,
+                        'closure_sources': closures, 'access_restrictions': access.restricted,
+                        'access_overrides': access.overrides}
             self._evidence[run_id][evidence_id] = deepcopy(evidence)
             self._dispatches[run_id].append(deepcopy(record))
