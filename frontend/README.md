@@ -10,12 +10,20 @@
 ```
 
 两端就绪后自动打开 http://127.0.0.1:5173。脚本设置 Vite 的同源 API 代理。
-用 `.scripts\start_demo.ps1` 显式启动备用合成校园。正式浏览器验收运行
-`.scripts\acceptance.ps1 -Scope Formal`，复用 `checks/unified.browser.js`。
+用 `.\scripts\start_demo.ps1` 显式启动备用合成校园。正式浏览器验收运行
+`.\scripts\acceptance.ps1 -Scope Formal`，复用 `checks/unified.browser.js`。
 
 校园路网就绪后会先显示地图。建筑、灾害情景和演练车辆与任务各自加载，失败时可在对应区块重试。没有演练输入时，仍可启动已加载的灾害情景、查看时间片和手动登记求救任务。车辆尚未加载时，派车操作不可用。
 
 部分资源故障由正式浏览器回归中的请求中断和重试覆盖。独立的 `checks/partial-campus.browser.js` 保留用于开发时的部分数据接口验证。
+
+### 四牌楼正式系统展示
+
+[前端演示图册与操作步骤](SIPAILOU_DEMO.md) 包含校区总览、洪涝预览、调度、封路绕行、计算证据和地震情景六张 Edge 实测图。
+
+默认视野和「回到校区」对准四牌楼大礼堂至南门一带。缩小地图可查看外围路段，视野调整不会裁剪路网或改变调度结果。蓝色方形十字代表车辆，玫红色圆形感叹号代表求救点。蓝色实线为当前路线，深色虚线为旧路线。红色封闭路段与紫色权限限行路段均不可通行。建筑列表优先显示高风险建筑，灰色表示未评估，可在列表内滚动查看全部建筑。
+
+桌面端在右侧「演练控制」内滚动到「道路管制」和「车辆调度」。窄屏端的控制区位于地图与结果下方。校区空间数据、许可和核验范围见[四牌楼数据包说明](../data/campuses/seu_sipailou/README.md)，仿真条件见[集成指南](../docs/SIPAILOU_INTEGRATION_GUIDE.md)。
 
 ### 洪涝时间轴与决策解释
 
@@ -28,7 +36,7 @@
 
 ### 阶段四专项回归
 
-默认合成校园用于常规验收。若要复现洪涝自身封闭 `SIM-R01` 并触发路线改道，使用 E 的后端测试生成一份独立的合成测试数据。以下命令使用仓库根目录下此前不存在的 `.playwright-cli/stage4-synthetic`，可以换用另一个空闲路径。该数据仍由正式 C 模型计算，并交给 D 的正式调度算法。
+以下专项使用备用合成校园。若要复现洪涝自身封闭 `SIM-R01` 并触发路线改道，使用 E 的后端测试生成一份独立的合成测试数据。以下命令使用仓库根目录下此前不存在的 `.playwright-cli/stage4-synthetic`，可以换用另一个空闲路径。该数据仍由正式 C 模型计算，并交给 D 的正式调度算法。
 
 ```powershell
 rtk proxy .\.venv\Scripts\python.exe -c "import sys; from pathlib import Path; sys.path.insert(0, 'tests'); from test_timeline_api import configure_evolution_dataset; configure_evolution_dataset(Path('.playwright-cli/stage4-synthetic'))"
@@ -55,7 +63,7 @@ rtk proxy npx.cmd --yes --package @playwright/cli@0.1.25 playwright-cli -s=cityr
 | 九龙湖独立模式 Edge 回归 | 通过。325 个演练路段的几何与 OSM 匹配，封路绕行和版本冲突恢复正常。 |
 | 构建与后端自动化 | Vite 构建通过，仍有大于 500 kB 的产物提示。`python -m pytest -q tests member_c` 为 109 通过，1 条 Starlette 弃用提示。 |
 
-四牌楼正式端到端验收使用 A 交付给 E 的已核验数据包。上述正式接口验收使用合成校园。
+上述 12 月 6 日正式接口验收使用合成校园。当前四牌楼数据包已通过后端加载检查，现场核验范围以数据包说明为准。
 
 ## 九龙湖独立模式
 
