@@ -164,7 +164,7 @@ export default function ReferenceMap({ exercise, graph, buildings, graphUnavaila
     <button className="map-reset" type="button" onClick={() => fitRef.current()} disabled={status !== 'ready'}>
       回到校区
     </button>
-    {exerciseMode && <a className="map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+    {(exerciseMode || /OpenStreetMap/i.test(graph?.campus.data_source ?? '')) && <a className="map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
       © OpenStreetMap contributors
     </a>}
   </div>;

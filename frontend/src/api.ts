@@ -21,7 +21,7 @@ export interface Building {
   geometry: Polygon | MultiPolygon;
 }
 export interface Graph {
-  campus: { campus_id: string; name: string; data_origin: Origin; verified: boolean };
+  campus: { campus_id: string; name: string; data_origin: Origin; data_source: string; verified: boolean };
   nodes: Node[];
   roads: Road[];
 }

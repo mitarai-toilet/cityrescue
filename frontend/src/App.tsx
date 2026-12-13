@@ -425,6 +425,7 @@ function App() {
               <div>
                 <h2 id="map-title">{graph?.campus.name ?? (exerciseMode ? '东南大学九龙湖校区' : '校园地图')}</h2>
                 {graph && <p>{originNames[graph.campus.data_origin]} · {graph.campus.campus_id}</p>}
+                {graph?.campus.campus_id === 'SEU-SPL-01' && <p>模拟演练 · 校园资料未经现场核验 · 部分建筑高度与车速为估算</p>}
               </div>
               {run && <label className="checkbox layer-switch"><input type="checkbox" checked={showExercise} disabled={isPreviewing}
                 onChange={(event) => setShowExercise(event.target.checked)} />{exerciseMode ? '显示演练图层' : '显示运行图层'}</label>}
