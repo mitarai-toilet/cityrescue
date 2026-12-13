@@ -1,8 +1,16 @@
 四牌楼校区成员 C 验收记录　2026-12-13
-集成基线 e21a2d0　校区 SEU-SPL-01　算法 networkx_dispatch_v1
+集成基线 cb0ac62　校区 SEU-SPL-01　算法 networkx_dispatch_v1
 
 python -m pytest -q tests
-105 passed, 1 warning（Starlette 对 TestClient 使用 httpx 的弃用提示）
+124 passed, 1 warning（Starlette 对 TestClient 使用 httpx 的弃用提示）
+python -m scripts.preflight --data-dir data/campuses/seu_sipailou
+空间、准入、洪涝、地震、调度输入、路线六项均 PASS，ready=true，整体 WARNING。
+校区未核验，天津路门内侧连接不完整，部分建筑高度缺失或为估算值，车速为推定值。
+灾害情景、车辆、任务限演练使用。99 段准入限制已包含在 350 段基础限制内。
+对照组仅保留空间资料，缺少两类情景及车辆、任务文件时仍为 BLOCKED，ready=false。
+python -m scripts.review_c_assumptions
+7 帧逐段复算，6 个毫米级阈值样本、5 个建筑关联半径、4 组固定地震路线对照。
+复算输出与 C_ASSUMPTIONS.json 一致。敏感性、证据与局限详见 C_ASSUMPTIONS.md。
 python -m scripts.prepare_c_sipailou
 350 段基础通行限制，88 栋建筑匹配，25 栋未知。正式道路旁表 ID 与空间数据一致。
 python -m scripts.verify_c_sipailou
@@ -10,7 +18,7 @@ python -m scripts.verify_c_sipailou
 完整测试的正式校区部分使用进程内请求，未操作团队线上服务。每次重规划由验收脚本显式发出。
 
 洪涝 · 南门至大礼堂逐帧独立派车
-分钟   T001 水深/m  通行  警戒  灾害禁行  建筑高风险  路段数  ETA/min
+分钟   T001 水深/m  通行  警戒  灾害禁行  邻路高暴露  路段数  ETA/min
   0       0.000     367     0      0          0         9    0.74670
  10       0.065     366     1      0          0         9    0.74670
  20       0.130     363     4      0          0         9    1.18545
@@ -23,7 +31,7 @@ python -m scripts.verify_c_sipailou
 
 固定地震 · 60 分钟
 通行 362，警戒 3，灾害禁行 2，基础限制 350。水深均为 null。
-建筑低 1、中 2、高 1、未知 109。单车首发 15 段，ETA 1.36920 分钟。
+建筑巡查优先级低 1、中 2、高 1、未知 109。单车首发 15 段，ETA 1.36920 分钟。
 
 两灾种共同检查
 1. 从正式目录读取 D 的两车三任务。第 60 分钟 V1→E1、V2→E2、E3 等待。

@@ -2,7 +2,7 @@
 
 [五项情景假设复核](C_ASSUMPTIONS.md) · [敏感性与地震路线对照数据](C_ASSUMPTIONS.json)
 
-本版使用 A 的正式校区 SEU-SPL-01（1,616 节点、717 路段、113 栋建筑）。情景沿用 SPL-flood、SPL-earthquake，按校区目录加载。复用 member_c/hazard.py、backend.c_hazard.CProvider 和集成分支的 NetworkXDispatchProvider。集成基线为 integration/v0.2 提交 e21a2d0。
+本版使用 A 的正式校区 SEU-SPL-01（1,616 节点、717 路段、113 栋建筑）。情景沿用 SPL-flood、SPL-earthquake，按校区目录加载。复用 member_c/hazard.py、backend.c_hazard.CProvider 和集成分支的 NetworkXDispatchProvider。复核基线为 integration/v0.2 提交 cb0ac62。
 
 ## 1　如何复验
 
@@ -10,9 +10,10 @@
 
 ```powershell
 python -m scripts.prepare_c_sipailou
+python -m scripts.preflight --data-dir data/campuses/seu_sipailou
 python -m scripts.review_c_assumptions
 python -m scripts.verify_c_sipailou
-python -m pytest -q tests/test_formal_sipailou.py
+python -m pytest -q tests/test_formal_sipailou.py tests/test_preflight.py
 $env:CITYRESCUE_DATA_DIR = (Resolve-Path data/campuses/seu_sipailou).Path
 python -m uvicorn backend.configured_app:create_configured_app --factory
 ```
@@ -33,6 +34,7 @@ python -m uvicorn backend.configured_app:create_configured_app --factory
 
 - OSM way 237022770 的旧首段 SPL-R237022770-1 和正式 R00141-T001 的两端坐标一致。其余段按正式拓扑识别，旧第 2、3 段合成当前 T002。大礼堂 236944775 对应 B00089，孟芳图书馆 236945093 对应 B00056。
 - 按 D 的 prepare_sipailou_dispatch.py 口径，旁表 access 非空或 highway 不在 primary、primary_link、secondary、tertiary、unclassified、residential、living_street、service 中的路段取并集。共 350 段从第 0 分钟受限，写入 manual_closed_from_min。可参与演练的路段共 367 段。解封运行时人工覆盖后仍执行基础限制。可视化和统计应单列这 350 段，避免误报为洪涝新增禁行。
+- 当前预检按 access 属性识别的 99 段已包含在这 350 段内，其余 251 段由道路类型筛除。两个数不能相加。若后续修改通行许可，需同步复核两个情景中的基础限制与救援车道候选集。
 - 建筑外轮廓和道路折线以纬度 32.058° 为基准投影到局部米制平面。取各外环与可用道路所有线段的最短距离，距离相同按道路 ID 排序。以 20 米作为本次演练邻近上限，控制远距离误配。88 栋关联成功，24 栋超距，南门与道路图形相交也留作 unknown。健雄院到 R00152 约 2.57 米，孟芳图书馆到 R00164-T003 约 7.71 米。长路段的多栋关联建筑共用一个暴露等级。
 - 正式空间数据来自 A 的 [校区数据包](../data/campuses/seu_sipailou/README.md)，© OpenStreetMap contributors，ODbL 1.0。校区 verified=false，通行条件和速度尚待现场核验。
 

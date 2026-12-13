@@ -15,20 +15,40 @@ def digest(directory):
             for p in directory.rglob('*') if p.is_file()}
 
 
-def test_configured_synthetic_and_real_spatial_readiness():
+def test_configured_synthetic_readiness():
     files = digest(DEFAULT_DATA)
     synthetic = preflight(DEFAULT_DATA)
     assert synthetic['ready'] and all(c['status'] == 'PASS' for c in synthetic['checks'].values())
     assert synthetic['warnings'] and synthetic['routing_diagnostics']['detour_example']
     assert digest(DEFAULT_DATA) == files
+
+
+def test_sipailou_exercise_ready_with_explicit_warnings():
     files = digest(SIPAILOU)
     official = preflight(SIPAILOU)
+    assert official['status'] == 'WARNING' and official['ready']
+    assert not official['missing_files'] and not official['errors']
+    assert all(check['status'] == 'PASS' for check in official['checks'].values())
+    assert official['counts']['restricted_roads'] == 99
+    assert official['checks']['flood']['times_min'] == list(range(0, 61, 10))
+    assert official['checks']['earthquake']['times_min'] == [60]
+    assert official['routing_diagnostics']['detour_example']
+    assert {'campus.verified=false', '天津路门内侧连接不完整'} <= set(official['warnings'])
+    assert digest(SIPAILOU) == files
+
+
+def test_sipailou_spatial_only_stays_blocked(tmp_path):
+    missing = {'flood_scenario.json', 'earthquake_scenario.json', 'vehicles.json', 'events.json'}
+    directory = tmp_path / 'spatial_only'
+    shutil.copytree(SIPAILOU, directory, ignore=shutil.ignore_patterns(*missing))
+    files = digest(directory)
+    official = preflight(directory)
     assert official['status'] == 'BLOCKED' and not official['ready']
     assert official['checks']['spatial']['status'] == official['checks']['access']['status'] == 'PASS'
     assert official['counts']['restricted_roads'] == 99
-    assert set(official['missing_files']) == {'flood_scenario.json', 'earthquake_scenario.json', 'vehicles.json', 'events.json'}
+    assert set(official['missing_files']) == missing
     assert {'campus.verified=false', '天津路门内侧连接不完整'} <= set(official['warnings'])
-    assert digest(SIPAILOU) == files
+    assert digest(directory) == files
 
 
 @pytest.mark.parametrize('error,check', [('campus','flood'), ('road','earthquake'), ('node','dispatch_inputs'),
