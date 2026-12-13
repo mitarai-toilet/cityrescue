@@ -7,6 +7,7 @@ import pytest
 from backend.c_hazard import CProvider
 from backend.campus import load_campus
 from scripts.prepare_c_sipailou import DATA, spatial_parameters
+from scripts.review_c_assumptions import audit
 from scripts.sipailou_proximity import nearest_roads
 from scripts.verify_c_sipailou import HAZARD, verify
 
@@ -78,3 +79,10 @@ def test_consistent_frames_and_replay(campus, hazard):
 def test_formal_api_matches_reviewed_exercise():
     record = DATA.parents[2] / "docs" / "C_SIPAILOU_TEST.json"
     assert verify() == json.loads(record.read_text(encoding="utf-8"))
+
+
+def test_assumptions_match_reviewed_controls():
+    record = DATA.parents[2] / "docs" / "C_ASSUMPTIONS.json"
+    # JSON uses strings for numeric keys such as rainfall and depth.
+    actual = json.loads(json.dumps(audit(), allow_nan=False))
+    assert actual == json.loads(record.read_text(encoding="utf-8"))

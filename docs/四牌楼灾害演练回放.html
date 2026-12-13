@@ -117,7 +117,8 @@ function render(){
 function describe(id){
  if(data.buildings[id]){
   const link=hazard==='flood'&&data.links[id];
-  return data.buildings[id][0]+' · '+id+'　风险 '+risk[shot.buildings[id]]+(link?'　关联 '+link:'')
+  const kind=hazard==='flood'?'邻路积水暴露':'演练巡查优先级';
+  return data.buildings[id][0]+' · '+id+'　'+kind+' '+risk[shot.buildings[id]]+(link?'　关联 '+link:'')
  }
  const [s,depth]=shot.roads[id];
  const status=blocked.has(id)?'基础限制':manual.has(id)?'人工封路':marks[s];
@@ -130,14 +131,14 @@ function update(){
  manual=new Set(stage==='timeline'?[]:[prefix+'R00141-T005']);
  if(stage==='unreachable')manual.add(prefix+'R00141-T006');
  show('time',f.minute+' 分钟');show('open',f.open-manual.size);show('closed',f.closed);show('caution',f.caution);
- show('warning','人工加封 '+manual.size+' 段　·　建筑高风险 '+(f.buildings.high||0)+' 栋，未知 '+f.buildings.unknown+' 栋');
+ show('warning','人工加封 '+manual.size+' 段　·　'+(wet?'邻路高暴露 ':'优先巡查 ')+(f.buildings.high||0)+' 栋，未知 '+f.buildings.unknown+' 栋');
  show('readout',wet?(f.depth_m*100).toFixed(1)+' cm · '+marks[f.status]:'固定封闭');
  show('caption',!wet?'孟芳图书馆关联道路同时封闭。地震情景设定 2 段禁行、3 段警戒。':frame<2?'中央大道可直接通行。10 cm 起警戒，30 cm 起禁行。':frame===2?'首次改道。警戒路段增加 3 分钟选路成本，绕行路线仍为 9 段。':frame<5?'原绕行路线也出现警戒，车辆改走群贤路一侧。':'中央大道 T001 已禁行。第 30 分钟时，发车路线就已绕开这一路段。');
  show('eta',row.eta_min===null?'不可达':row.eta_min.toFixed(3)+' 分钟');show('segments',row.road_ids.length+' 段');
  show('trip',stage==='timeline'?'南门 → 大礼堂':'当前位置 → 大礼堂');show('ver','版本 '+row.version);
  show('context',cases[stage]+'　'+row.vehicle_id+' / '+row.event_id);
  show('detail',describe(selected));show('timelineTitle',wet?'洪涝时间轴':'地震固定快照');
- show('note',wet?'途中演练采用第 50 分钟快照':'建筑分级为巡查演练设定');
+ show('note',wet?'演练雨强 80 mm/h · 途中封路采用第 50 分钟快照':'固定道路影响与建筑巡查名单分别设定');
  for(const id of ['earthquake','flood'])el(id).classList.toggle('on',id===hazard);
  document.querySelectorAll('[data-stage]').forEach(b=>b.classList.toggle('on',b.dataset.stage===stage));
  el('steps').replaceChildren();

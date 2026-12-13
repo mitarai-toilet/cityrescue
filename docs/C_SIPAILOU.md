@@ -1,5 +1,7 @@
 # 四牌楼校区灾害演练｜成员 C
 
+[五项情景假设复核](C_ASSUMPTIONS.md) · [敏感性与地震路线对照数据](C_ASSUMPTIONS.json)
+
 本版使用 A 的正式校区 SEU-SPL-01（1,616 节点、717 路段、113 栋建筑）。情景沿用 SPL-flood、SPL-earthquake，按校区目录加载。复用 member_c/hazard.py、backend.c_hazard.CProvider 和集成分支的 NetworkXDispatchProvider。集成基线为 integration/v0.2 提交 e21a2d0。
 
 ## 1　如何复验
@@ -8,6 +10,7 @@
 
 ```powershell
 python -m scripts.prepare_c_sipailou
+python -m scripts.review_c_assumptions
 python -m scripts.verify_c_sipailou
 python -m pytest -q tests/test_formal_sipailou.py
 $env:CITYRESCUE_DATA_DIR = (Resolve-Path data/campuses/seu_sipailou).Path
@@ -53,6 +56,6 @@ python -m uvicorn backend.configured_app:create_configured_app --factory
 
 ## 5　固定地震与适用范围
 
-地震演练假设中央大道 T001 与孟芳图书馆关联路段 R00164-T003 中断，R00164-T002、R00154-T002、R00154-T003 警戒。水深为 null。孟芳图书馆设为高风险，大礼堂与吴健雄纪念馆为中风险，中心楼为低风险，另 109 栋为 unknown。该名单用于模拟局部道路中断与建筑巡查优先级。
+地震演练假设中央大道 T001 与孟芳图书馆关联路段 R00164-T003 中断，R00164-T002、R00154-T002、R00154-T003 警戒。水深为 null。建筑字段 risk_level 表示巡查优先级，孟芳图书馆为高，大礼堂与吴健雄纪念馆为中，中心楼为低，另 109 栋为 unknown。道路影响与巡查名单分别设定。
 
 两种灾害均为确定性教学情景，seed 固定为 42，当前计算无随机项。缺少实测高程、管网、积水和建筑鉴定资料。分区倍率、雨强、通行阈值与风险名单均为演练设定。模型省略路段间水流、雨停后消退与结构破坏过程。邻近距离无法确定建筑入口、汇水方向和室内水深。地震等级不表示倒塌概率。

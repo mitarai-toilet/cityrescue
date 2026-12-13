@@ -1,0 +1,611 @@
+{
+  "campus": "SEU-SPL-01",
+  "flood_inputs": {
+    "rainfall_mm_h": 80,
+    "drain_mm_h": 10,
+    "catchment_factor": {
+      "SEU-SPL-R00282": 7.75,
+      "SEU-SPL-R00278": 6,
+      "SEU-SPL-R00141-T001": 5,
+      "SEU-SPL-R00054-T001": 4,
+      "SEU-SPL-R00289": 2.75,
+      "SEU-SPL-R00164-T003": 2.75,
+      "SEU-SPL-R00135-T003": 2.75,
+      "SEU-SPL-R00154-T002": 2.75,
+      "SEU-SPL-R00141-T002": 2.1,
+      "SEU-SPL-R00141-T003": 2.1
+    },
+    "caution_depth_m": 0.1,
+    "closure_depth_m": 0.3
+  },
+  "earthquake_inputs": {
+    "road_status": {
+      "SEU-SPL-R00141-T001": "closed",
+      "SEU-SPL-R00164-T003": "closed",
+      "SEU-SPL-R00164-T002": "caution",
+      "SEU-SPL-R00154-T002": "caution",
+      "SEU-SPL-R00154-T003": "caution"
+    },
+    "building_risk": {
+      "SEU-SPL-B00089": "medium",
+      "SEU-SPL-B00056": "high",
+      "SEU-SPL-B00081": "medium",
+      "SEU-SPL-B00097": "low"
+    }
+  },
+  "first_sample_min_by_road": {
+    "SEU-SPL-R00282": {
+      "caution": 10,
+      "closed": 30
+    },
+    "SEU-SPL-R00278": {
+      "caution": 20,
+      "closed": 40
+    },
+    "SEU-SPL-R00141-T001": {
+      "caution": 20,
+      "closed": 50
+    },
+    "SEU-SPL-R00054-T001": {
+      "caution": 20,
+      "closed": 60
+    },
+    "SEU-SPL-R00289": {
+      "caution": 30
+    },
+    "SEU-SPL-R00164-T003": {
+      "caution": 30
+    },
+    "SEU-SPL-R00135-T003": {
+      "caution": 30
+    },
+    "SEU-SPL-R00154-T002": {
+      "caution": 30
+    },
+    "SEU-SPL-R00141-T002": {
+      "caution": 40
+    },
+    "SEU-SPL-R00141-T003": {
+      "caution": 40
+    }
+  },
+  "base_at_60_min": {
+    "T001_depth_m": 0.39,
+    "T001_first_caution_min": 20,
+    "T001_first_closed_min": 50,
+    "open": 357,
+    "caution": 6,
+    "closed": 4,
+    "high": 12,
+    "unknown": 25
+  },
+  "rain_mm_h": {
+    "0": {
+      "T001_depth_m": 0.0,
+      "T001_first_caution_min": null,
+      "T001_first_closed_min": null,
+      "open": 367,
+      "caution": 0,
+      "closed": 0,
+      "high": 0,
+      "unknown": 25
+    },
+    "40": {
+      "T001_depth_m": 0.19,
+      "T001_first_caution_min": 40,
+      "T001_first_closed_min": null,
+      "open": 359,
+      "caution": 7,
+      "closed": 1,
+      "high": 4,
+      "unknown": 25
+    },
+    "60": {
+      "T001_depth_m": 0.29,
+      "T001_first_caution_min": 30,
+      "T001_first_closed_min": null,
+      "open": 357,
+      "caution": 8,
+      "closed": 2,
+      "high": 7,
+      "unknown": 25
+    },
+    "61": {
+      "T001_depth_m": 0.295,
+      "T001_first_caution_min": 30,
+      "T001_first_closed_min": null,
+      "open": 357,
+      "caution": 8,
+      "closed": 2,
+      "high": 7,
+      "unknown": 25
+    },
+    "62": {
+      "T001_depth_m": 0.3,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 60,
+      "open": 357,
+      "caution": 7,
+      "closed": 3,
+      "high": 7,
+      "unknown": 25
+    },
+    "63": {
+      "T001_depth_m": 0.305,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 60,
+      "open": 357,
+      "caution": 7,
+      "closed": 3,
+      "high": 7,
+      "unknown": 25
+    },
+    "80": {
+      "T001_depth_m": 0.39,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 50,
+      "open": 357,
+      "caution": 6,
+      "closed": 4,
+      "high": 12,
+      "unknown": 25
+    },
+    "100": {
+      "T001_depth_m": 0.49,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 40,
+      "open": 357,
+      "caution": 6,
+      "closed": 4,
+      "high": 12,
+      "unknown": 25
+    },
+    "110": {
+      "T001_depth_m": 0.54,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 40,
+      "open": 0,
+      "caution": 363,
+      "closed": 4,
+      "high": 12,
+      "unknown": 25
+    },
+    "120": {
+      "T001_depth_m": 0.59,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 40,
+      "open": 0,
+      "caution": 359,
+      "closed": 8,
+      "high": 26,
+      "unknown": 25
+    }
+  },
+  "drain_mm_h": {
+    "0": {
+      "T001_depth_m": 0.4,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 50,
+      "open": 357,
+      "caution": 6,
+      "closed": 4,
+      "high": 12,
+      "unknown": 25
+    },
+    "10": {
+      "T001_depth_m": 0.39,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 50,
+      "open": 357,
+      "caution": 6,
+      "closed": 4,
+      "high": 12,
+      "unknown": 25
+    },
+    "20": {
+      "T001_depth_m": 0.38,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 50,
+      "open": 357,
+      "caution": 6,
+      "closed": 4,
+      "high": 12,
+      "unknown": 25
+    },
+    "30": {
+      "T001_depth_m": 0.37,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 50,
+      "open": 357,
+      "caution": 7,
+      "closed": 3,
+      "high": 7,
+      "unknown": 25
+    }
+  },
+  "ten_special_factors_scale": {
+    "0.8": {
+      "T001_depth_m": 0.31,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 60,
+      "open": 357,
+      "caution": 7,
+      "closed": 3,
+      "high": 7,
+      "unknown": 25
+    },
+    "1.0": {
+      "T001_depth_m": 0.39,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 50,
+      "open": 357,
+      "caution": 6,
+      "closed": 4,
+      "high": 12,
+      "unknown": 25
+    },
+    "1.2": {
+      "T001_depth_m": 0.47,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 40,
+      "open": 357,
+      "caution": 6,
+      "closed": 4,
+      "high": 12,
+      "unknown": 25
+    }
+  },
+  "uniform_unit_factor": {
+    "T001_depth_m": 0.07,
+    "T001_first_caution_min": null,
+    "T001_first_closed_min": null,
+    "open": 367,
+    "caution": 0,
+    "closed": 0,
+    "high": 0,
+    "unknown": 25
+  },
+  "caution_depth_m": {
+    "0.05": {
+      "T001_depth_m": 0.39,
+      "T001_first_caution_min": 10,
+      "T001_first_closed_min": 50,
+      "open": 0,
+      "caution": 363,
+      "closed": 4,
+      "high": 12,
+      "unknown": 25
+    },
+    "0.1": {
+      "T001_depth_m": 0.39,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 50,
+      "open": 357,
+      "caution": 6,
+      "closed": 4,
+      "high": 12,
+      "unknown": 25
+    },
+    "0.15": {
+      "T001_depth_m": 0.39,
+      "T001_first_caution_min": 30,
+      "T001_first_closed_min": 50,
+      "open": 357,
+      "caution": 6,
+      "closed": 4,
+      "high": 12,
+      "unknown": 25
+    }
+  },
+  "closure_depth_m": {
+    "0.2": {
+      "T001_depth_m": 0.39,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 40,
+      "open": 357,
+      "caution": 2,
+      "closed": 8,
+      "high": 26,
+      "unknown": 25
+    },
+    "0.25": {
+      "T001_depth_m": 0.39,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 40,
+      "open": 357,
+      "caution": 6,
+      "closed": 4,
+      "high": 12,
+      "unknown": 25
+    },
+    "0.3": {
+      "T001_depth_m": 0.39,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 50,
+      "open": 357,
+      "caution": 6,
+      "closed": 4,
+      "high": 12,
+      "unknown": 25
+    },
+    "0.35": {
+      "T001_depth_m": 0.39,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 60,
+      "open": 357,
+      "caution": 7,
+      "closed": 3,
+      "high": 7,
+      "unknown": 25
+    },
+    "0.4": {
+      "T001_depth_m": 0.39,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": null,
+      "open": 357,
+      "caution": 8,
+      "closed": 2,
+      "high": 7,
+      "unknown": 25
+    }
+  },
+  "threshold_checks_mm": {
+    "99": "open",
+    "100": "caution",
+    "101": "caution",
+    "299": "caution",
+    "300": "closed",
+    "301": "closed"
+  },
+  "proximity_m": {
+    "10": {
+      "linked": 67,
+      "distinct_roads": 28,
+      "T001_depth_m": 0.39,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 50,
+      "open": 357,
+      "caution": 6,
+      "closed": 4,
+      "high": 12,
+      "unknown": 46
+    },
+    "15": {
+      "linked": 75,
+      "distinct_roads": 31,
+      "T001_depth_m": 0.39,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 50,
+      "open": 357,
+      "caution": 6,
+      "closed": 4,
+      "high": 12,
+      "unknown": 38
+    },
+    "20": {
+      "linked": 88,
+      "distinct_roads": 39,
+      "T001_depth_m": 0.39,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 50,
+      "open": 357,
+      "caution": 6,
+      "closed": 4,
+      "high": 12,
+      "unknown": 25
+    },
+    "25": {
+      "linked": 94,
+      "distinct_roads": 40,
+      "T001_depth_m": 0.39,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 50,
+      "open": 357,
+      "caution": 6,
+      "closed": 4,
+      "high": 13,
+      "unknown": 19
+    },
+    "30": {
+      "linked": 98,
+      "distinct_roads": 40,
+      "T001_depth_m": 0.39,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 50,
+      "open": 357,
+      "caution": 6,
+      "closed": 4,
+      "high": 13,
+      "unknown": 15
+    }
+  },
+  "high_by_adjacent_road": {
+    "SEU-SPL-R00054-T001": 5,
+    "SEU-SPL-R00282": 4,
+    "SEU-SPL-R00278": 3
+  },
+  "near_20m_boundary_m": {
+    "SEU-SPL-B00030": 19.783,
+    "SEU-SPL-B00036": 20.343,
+    "SEU-SPL-B00042": 20.159,
+    "SEU-SPL-B00089": 19.96,
+    "SEU-SPL-B00113": 20.038
+  },
+  "all_roads_comparison": {
+    "summary": {
+      "T001_depth_m": 0.39,
+      "T001_first_caution_min": 20,
+      "T001_first_closed_min": 50,
+      "open": 357,
+      "caution": 6,
+      "closed": 4,
+      "high": 8,
+      "unknown": 19
+    },
+    "linked": 94,
+    "changed_levels": {
+      "SEU-SPL-B00026": [
+        "low",
+        "unknown"
+      ],
+      "SEU-SPL-B00045": [
+        "unknown",
+        "low"
+      ],
+      "SEU-SPL-B00049": [
+        "unknown",
+        "low"
+      ],
+      "SEU-SPL-B00063": [
+        "unknown",
+        "low"
+      ],
+      "SEU-SPL-B00065": [
+        "unknown",
+        "low"
+      ],
+      "SEU-SPL-B00068": [
+        "unknown",
+        "low"
+      ],
+      "SEU-SPL-B00070": [
+        "high",
+        "low"
+      ],
+      "SEU-SPL-B00071": [
+        "high",
+        "low"
+      ],
+      "SEU-SPL-B00072": [
+        "unknown",
+        "low"
+      ],
+      "SEU-SPL-B00073": [
+        "unknown",
+        "low"
+      ],
+      "SEU-SPL-B00076": [
+        "high",
+        "low"
+      ],
+      "SEU-SPL-B00077": [
+        "high",
+        "low"
+      ]
+    }
+  },
+  "nearest_earthquake_road": {
+    "SEU-SPL-B00089": {
+      "road": "SEU-SPL-R00154-T003",
+      "distance_m": 19.96
+    },
+    "SEU-SPL-B00056": {
+      "road": "SEU-SPL-R00164-T003",
+      "distance_m": 7.71
+    },
+    "SEU-SPL-B00081": {
+      "road": "SEU-SPL-R00154-T002",
+      "distance_m": 1.34
+    },
+    "SEU-SPL-B00097": {
+      "road": "SEU-SPL-R00154-T003",
+      "distance_m": 51.53
+    }
+  },
+  "earthquake_routes": {
+    "buildings_only": {
+      "road_ids": [
+        "SEU-SPL-R00141-T006",
+        "SEU-SPL-R00141-T005",
+        "SEU-SPL-R00141-T004",
+        "SEU-SPL-R00141-T003",
+        "SEU-SPL-R00141-T002",
+        "SEU-SPL-R00141-T001",
+        "SEU-SPL-R00142-T004",
+        "SEU-SPL-R00142-T005",
+        "SEU-SPL-R00155"
+      ],
+      "eta_min": 0.7467
+    },
+    "T001_only": {
+      "road_ids": [
+        "SEU-SPL-R00141-T006",
+        "SEU-SPL-R00141-T005",
+        "SEU-SPL-R00141-T004",
+        "SEU-SPL-R00164-T001",
+        "SEU-SPL-R00164-T002",
+        "SEU-SPL-R00164-T003",
+        "SEU-SPL-R00136-T002",
+        "SEU-SPL-R00153",
+        "SEU-SPL-R00154-T002"
+      ],
+      "eta_min": 1.18545
+    },
+    "other_roads_only": {
+      "road_ids": [
+        "SEU-SPL-R00141-T006",
+        "SEU-SPL-R00141-T005",
+        "SEU-SPL-R00141-T004",
+        "SEU-SPL-R00141-T003",
+        "SEU-SPL-R00141-T002",
+        "SEU-SPL-R00141-T001",
+        "SEU-SPL-R00142-T004",
+        "SEU-SPL-R00142-T005",
+        "SEU-SPL-R00155"
+      ],
+      "eta_min": 0.7467
+    },
+    "fixed": {
+      "road_ids": [
+        "SEU-SPL-R00141-T006",
+        "SEU-SPL-R00141-T005",
+        "SEU-SPL-R00137-T001",
+        "SEU-SPL-R00161",
+        "SEU-SPL-R00162",
+        "SEU-SPL-R00158",
+        "SEU-SPL-R00140-T003",
+        "SEU-SPL-R00140-T004",
+        "SEU-SPL-R00143-T001",
+        "SEU-SPL-R00143-T002",
+        "SEU-SPL-R00143-T003",
+        "SEU-SPL-R00142-T002",
+        "SEU-SPL-R00142-T001",
+        "SEU-SPL-R00142-T006",
+        "SEU-SPL-R00155"
+      ],
+      "eta_min": 1.3692
+    }
+  },
+  "earthquake": {
+    "fixed": {
+      "T001_depth_m": null,
+      "T001_first_caution_min": null,
+      "T001_first_closed_min": 0,
+      "open": 362,
+      "caution": 3,
+      "closed": 2,
+      "high": 1,
+      "unknown": 109
+    },
+    "roads_only": {
+      "T001_depth_m": null,
+      "T001_first_caution_min": null,
+      "T001_first_closed_min": 0,
+      "open": 362,
+      "caution": 3,
+      "closed": 2,
+      "high": 0,
+      "unknown": 113
+    },
+    "buildings_only": {
+      "T001_depth_m": null,
+      "T001_first_caution_min": null,
+      "T001_first_closed_min": null,
+      "open": 367,
+      "caution": 0,
+      "closed": 0,
+      "high": 1,
+      "unknown": 109
+    }
+  }
+}
