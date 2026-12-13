@@ -17,6 +17,7 @@ async (page, capture = async () => {}) => {
   };
   const result = (event) => page.locator('.result').filter({hasText: event});
   const campus = await json('/campus/graph');
+  const formal = campus.campus.campus_id === 'SEU-SPL-01';
   const buildings = await json('/campus/buildings');
   const inputs = await json('/campus/dispatch-inputs');
   const scenarios = await json('/scenarios');
@@ -34,6 +35,12 @@ async (page, capture = async () => {}) => {
   check(await page.getByText('未评估', {exact: false}).count() === buildings.length, 'Pre-run buildings must be unknown');
   check(!(await page.evaluate(() => performance.getEntriesByType('resource').some((r) =>
     /exercise\/examples|jiulonghu\.json/.test(r.name)))), 'Formal mode loaded the standalone exercise');
+  if (formal) {
+    check(campus.nodes.length === 1616 && campus.roads.length === 717 && buildings.length === 113, 'Wrong Sipailou dataset');
+    check(campus.roads.some((road) => road.one_way), 'Missing directed roads');
+    await page.getByRole('link', {name:'© OpenStreetMap contributors'}).waitFor();
+    await page.getByText(/校园资料未经现场核验/).waitFor();
+  }
   await capture('01-campus');
   const floodScenario = scenarios.find((s) => s.hazard_type === 'flood');
   const quakeScenario = scenarios.find((s) => s.hazard_type === 'earthquake');
@@ -53,6 +60,23 @@ async (page, capture = async () => {}) => {
   await page.getByText(/固定情景回放|仿真 · 合成数据/).waitFor();
   check(await button('调度待处理任务').isDisabled(), 'Dispatch was enabled before vehicles were loaded');
   await button('重试演练输入').click();
+  let activeVersion = 0;
+  if (formal) {
+    const timeline = page.getByRole('region', {name:'洪涝时间轴'});
+    const meta = await json(floodPath + '/timeline');
+    check(meta.times_min.join(',') === '0,10,20,30,40,50,60', 'Wrong flood frames');
+    for (const minute of meta.times_min) {
+      await button(minute + ' 分钟').click();
+      await page.getByText(/正在查看仿真记录/).waitFor();
+      check((await json(floodPath + '/state')).state_version === activeVersion, 'Preview changed active state');
+      await post(() => button('设为当前时间片').click(), floodPath + '/timeline');
+      activeVersion++;
+      await timeline.getByText('当前生效 · 第 ' + minute + ' 分钟 · 路网 v' + activeVersion).waitFor();
+    }
+    await page.getByText('SEU-SPL-B00067 · 高风险', {exact:true}).waitFor();
+    check(floodState.roads.filter((r) => r.source === 'baseline' && r.status === 'closed').length === 99,
+      'The 99 access restrictions were not applied');
+  }
   await capture('02-flood');
   await button('载入三项演示任务').click();
   const initial = await post(() => button('调度待处理任务').click(), '/dispatch');
@@ -75,21 +99,37 @@ async (page, capture = async () => {}) => {
   const road = first.road_ids[0];
   await routeSelect.selectOption(road);
   const changed = await post(() => button('封闭道路').click(), floodPath + '/roads/' + road + '/close');
-  check(changed.state_version === 1, 'Expected v1 after close');
+  check(changed.state_version === activeVersion + 1, 'Expected version increment after close');
   check(!other.road_ids.includes(road), 'Expected a closure isolated to the first route');
   await result(other.event_id).getByText('原路线仍可通行', {exact:true}).waitFor();
   check(await result(other.event_id).getByRole('button', {name:'标记完成'}).isEnabled(), 'Other vehicle was incorrectly blocked');
   const after = await post(() => button('重规划 ' + first.event_id).click(), '/dispatch/replan');
   const rerouted = after.result.assignments[0];
-  check(after.result.state_version === 1 && rerouted.vehicle_id === first.vehicle_id &&
+  check(after.result.state_version === activeVersion + 1 && rerouted.vehicle_id === first.vehicle_id &&
     rerouted.event_id === first.event_id && rerouted.road_ids.length && !rerouted.road_ids.includes(road), 'Wrong active detour');
   check(after.result.assignments.length === 1, 'Replan modified a second task');
   const otherRoute = await result(other.event_id).getByRole('combobox', {name:'查看路线上的路段'})
     .locator('option:not([disabled])').evaluateAll((options) => options.map((o) => o.value));
   check(JSON.stringify(otherRoute) === JSON.stringify(other.road_ids), 'Other route changed');
-  await result(first.event_id).getByText('旧路线 v0', {exact: false}).waitFor();
+  await result(first.event_id).getByText('旧路线 v' + activeVersion, {exact: false}).waitFor();
   await page.getByText('查看调度历史', {exact:true}).click();
-  await page.locator('details').getByText('#2 · 路网 v1', {exact:true}).waitFor();
+  await page.locator('details').getByText('#2 · 路网 v' + (activeVersion + 1), {exact:true}).waitFor();
+  async function inspectExplanation(index, text, prior = false) {
+    await page.getByRole('button', {name:'查看解释', exact:true}).nth(index).click();
+    const panel = page.getByRole('region', {name:'调度 #' + (index + 1) + ' 的解释'});
+    await panel.locator('.explanation-summary').getByText(text).waitFor();
+    await panel.getByText('本次计算证据', {exact:true}).click();
+    await panel.getByText(/-dispatch-\d+ · 调度/).first().waitFor();
+    if (prior) {
+      await panel.getByText('原调度证据', {exact:true}).click();
+      await panel.getByText(/-dispatch-\d+ · 调度/).nth(1).waitFor();
+    }
+  }
+  if (formal) {
+    await inspectExplanation(0, /未分配/);
+    await inspectExplanation(1, /演练权限策略排除 99 条道路/, true);
+    await capture('04-explanation');
+  }
   await capture('04-replan');
   const origin = inputs.vehicles.find((v) => v.vehicle_id === first.vehicle_id).node_id;
   const outgoing = campus.roads.filter((r) => r.road_id !== road &&
@@ -102,6 +142,7 @@ async (page, capture = async () => {}) => {
   check(blocked.result.assignments[0].outcome === 'unreachable' &&
     blocked.result.assignments[0].eta_min === null, 'Expected active task unreachable');
   await page.getByRole('alert').getByText('当前路网不可达', {exact: false}).waitFor();
+  if (formal) await inspectExplanation(2, /不可达/);
   await capture('05-unreachable');
   for (const id of [road, ...outgoing.map((r) => r.road_id)]) {
     await select('路段').selectOption(id);
@@ -127,7 +168,13 @@ async (page, capture = async () => {}) => {
   check(quake.run_id !== flood.run_id && quakeState.state_version === 0 &&
     JSON.stringify(await json(floodPath + '/state')) === JSON.stringify(floodBeforeSwitch), 'Run isolation failed');
   check(await result(first.event_id).count() === 0, 'Scenario switch kept stale task results');
+  if (formal) {
+    await page.getByText('SEU-SPL-B00067 · 高风险', {exact:true}).waitFor();
+    check(quakeState.roads.some((r) => r.road_id === 'SEU-SPL-R00142-T003' &&
+      r.source === 'hazard' && r.status === 'closed'), 'Earthquake closure missing');
+  }
   await capture('06-earthquake');
+  if (formal) await select('求救节点').selectOption(inputs.events[0].node_id);
   await button('添加求救任务').click();
   await page.getByRole('checkbox', {name: '模拟车辆全部不可用'}).check();
   const unavailable = await post(() => button('调度待处理任务').click(), '/dispatch');
@@ -135,7 +182,7 @@ async (page, capture = async () => {}) => {
   const [unavailableEvent] = unavailable.result.unassigned_events;
   check(unavailable.unassigned_reasons[unavailableEvent] === 'vehicles_unavailable', 'Missing availability diagnostic');
   await page.locator('.unassigned').getByText(/当前所有车辆暂不可用/).waitFor();
-  const disasterClosed = quakeState.roads.find((r) => r.status === 'closed').road_id;
+  const disasterClosed = quakeState.roads.find((r) => r.status === 'closed' && r.source === 'hazard').road_id;
   const external = await page.request.post(url(quakePath + '/roads/' + disasterClosed + '/close'), {data:{state_version:0}});
   check(external.ok(), 'External close failed');
   await post(() => button('调度待处理任务').click(), '/dispatch', 409);
@@ -154,7 +201,7 @@ async (page, capture = async () => {}) => {
   await button('调度待处理任务').click({clickCount: 2});
   await page.getByText('等待同步路网', {exact:true}).waitFor();
   await button('重新同步当前运行').click();
-  await result('B-E1').getByText('已分配').waitFor();
+  await result(accepted.result.assignments[0].event_id).getByText('已分配').waitFor();
   const history = await json(quakePath + '/history');
   check(accepted.result.assignments.length === 1 && history.dispatches.length === 2, 'Duplicate or missing dispatch history');
   return { campus: campus.campus.campus_id, waiting, reason: initial.unassigned_reasons[waiting],
