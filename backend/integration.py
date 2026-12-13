@@ -39,6 +39,15 @@ class IntegrationService:
             result = invoke(replan, *arguments, previous['result'])
         result = deepcopy(result)
         validate_result(result, snapshot, spatial, vehicles, events)
-        wrapped = {'provider': self.dispatcher.name, 'result': result}
-        self.store.record_dispatch(run_id, version, wrapped)
+        wrapped = {'provider': self.dispatcher.name, 'result': dict(result)}
+        reasons = getattr(result, 'unassigned_reasons', None)
+        if reasons is not None:
+            if (not isinstance(reasons, dict) or set(reasons) != set(result['unassigned_events'])
+                    or any(not isinstance(code, str) or not code for code in reasons.values())):
+                raise HTTPException(502, detail={'code': 'invalid_dispatch_provider_result'})
+            wrapped['unassigned_reasons'] = reasons
+        self.store.record_dispatch(run_id, version, wrapped, {
+            'snapshot': snapshot, 'vehicles': vehicles, 'events': events, 'roads': spatial['roads'],
+            'previous_dispatch_index': previous_dispatch_index,
+        })
         return wrapped

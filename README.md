@@ -1,12 +1,12 @@
 # cityrescue
 
-CITYRESCUE AI 是一个面向单一、经核验校园区域的应急决策原型，首期聚焦洪涝与地震情景、救援车辆任务分配、封路后重规划，以及可追溯的决策解释。当前仓库只建立工程底座；不包含真实校园数据，也不声称提供精确灾害预测。
+CITYRESCUE AI 提供合成校园上的洪涝、地震、调度与进行中重规划。九龙湖 OpenStreetMap 演练使用独立入口。
 
 ## 技术架构
 
 - 前端：React + TypeScript + Vite + MapLibre（2D 优先；2.5D 可选，具体实现待核实）
 - 服务端：Python + FastAPI
-- 路网/调度：NetworkX（后续模块）
+- 路网/调度：NetworkX
 - 契约：JSON Schema v0.1 与固定模拟样例
 
 ## 模块与五人职责
@@ -27,7 +27,7 @@ CITYRESCUE AI 是一个面向单一、经核验校园区域的应急决策原型
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn backend.app:app --reload
+.\.venv\Scripts\python.exe -m uvicorn backend.configured_app:create_configured_app --factory --host 127.0.0.1 --port 8000
 ```
 
 服务默认地址为 `http://127.0.0.1:8000`，健康检查为 `GET /health`。另开终端运行：
@@ -36,7 +36,7 @@ CITYRESCUE AI 是一个面向单一、经核验校园区域的应急决策原型
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-如使用其他环境，可将 `.venv\Scripts\python.exe` 替换为对应 Python 命令。前端依赖和启动脚本将在 B 的前端初始化任务中补充。
+中期固定案例可使用 backend.app:app。统一运行和九龙湖独立演练见[前端说明](frontend/README.md)。
 
 ## 契约
 

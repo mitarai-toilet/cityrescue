@@ -1,0 +1,14 @@
+[
+  {
+    "vehicle_id": "SEU-SPL-EX-V01",
+    "node_id": "SEU-SPL-N00616",
+    "capability": ["medical", "general"],
+    "available_at_min": 0
+  },
+  {
+    "vehicle_id": "SEU-SPL-EX-V02",
+    "node_id": "SEU-SPL-N00624",
+    "capability": ["general"],
+    "available_at_min": 0
+  }
+]

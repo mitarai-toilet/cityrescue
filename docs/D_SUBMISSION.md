@@ -1,5 +1,7 @@
 # D 岗提交验收记录
 
+正式团队数据和 12 月 13 日四个场景的验收见 [四牌楼正式调度交付](D_OFFICIAL_SIPAILOU.md)。本页保留此前独立演练的浏览器留证与版本说明。
+
 ## 数据与版本
 
 本次使用东南大学四牌楼校区 `SEU-SPL-01` 的实际道路和建筑。A 空间包采用 [`aa8ae31`](https://github.com/mitarai-toilet/cityrescue/commit/aa8ae31)，包含 1,616 个节点、717 段道路和 113 栋建筑。E 后端以 [`24709f6`](https://github.com/mitarai-toilet/cityrescue/commit/24709f6) 为基础，测试副本接入本次 D09 改动。浏览器使用 B 的 [`e07bca8`](https://github.com/mitarai-toilet/cityrescue/commit/e07bca8)，沿用其原页面。A、B、C、E 的原分支文件由各成员维护。

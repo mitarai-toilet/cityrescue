@@ -82,6 +82,8 @@ def prepare(source, destination):
         directory.mkdir()
         for name in FORMAL_FILES:
             copyfile(source / name, directory / name)
+        (directory / ROAD_SIDE_TABLE.parent).mkdir()
+        copyfile(source / ROAD_SIDE_TABLE, directory / ROAD_SIDE_TABLE)
         for name in exercise_files:
             copyfile(EXERCISE_INPUTS / name, directory / name)
         write_scenario(directory, 'flood', {

@@ -10,6 +10,14 @@ from backend.campus import entity_schema
 from backend.providers import ProviderError
 
 
+class DispatchWithReasons(dict):
+    """Keep diagnostics outside the frozen DispatchResult keys."""
+
+    def __init__(self, result, unassigned_reasons):
+        super().__init__(result)
+        self.unassigned_reasons = unassigned_reasons
+
+
 class NetworkXDispatchProvider:
     name = 'networkx_dispatch_v1'
     supports_current_road_replan = True
@@ -23,7 +31,7 @@ class NetworkXDispatchProvider:
         }
 
     @staticmethod
-    def _build_graph(snapshot, spatial, vehicles, events):
+    def build_graph(snapshot, spatial, vehicles, events):
         validators = {
             name: Draft202012Validator(entity_schema(name))
             for name in ('node', 'road', 'road_state', 'vehicle', 'event')
@@ -100,28 +108,35 @@ class NetworkXDispatchProvider:
         }
 
     def dispatch(self, snapshot, spatial, vehicles, events):
-        graph = self._build_graph(snapshot, spatial, vehicles, events)
+        graph = self.build_graph(snapshot, spatial, vehicles, events)
         available = {
             vehicle['vehicle_id']: vehicle for vehicle in vehicles
             if vehicle['available_at_min'] <= snapshot['time_min']
         }
-        assignments, unassigned = [], []
+        had_available_vehicles = bool(available)
+        assignments, reasons = [], {}
         for event in sorted(events, key=lambda item: (item['priority'], item['event_id'])):
             event_id = event['event_id']
             if event['status'] != 'pending':
-                unassigned.append(event_id)
+                reasons[event_id] = 'event_not_pending'
+                continue
+            if not available:
+                reasons[event_id] = ('vehicles_unavailable' if vehicles and not had_available_vehicles
+                                     else 'insufficient_vehicles')
                 continue
             required = self.required_capabilities.get(event_id, frozenset())
             candidates = []
+            capability_matched = False
             for vehicle_id, vehicle in sorted(available.items()):
                 if not required.issubset(vehicle['capability']):
                     continue
+                capability_matched = True
                 route = self._route(graph, vehicle['node_id'], event['node_id'])
                 if route is not None:
                     cost, road_ids, eta = route
                     candidates.append((cost, vehicle_id, road_ids, eta))
             if not candidates:
-                unassigned.append(event_id)
+                reasons[event_id] = 'route_unreachable' if capability_matched else 'capability_mismatch'
                 continue
             _, vehicle_id, road_ids, eta = min(candidates)
             assignments.append({
@@ -130,7 +145,7 @@ class NetworkXDispatchProvider:
             })
             del available[vehicle_id]
 
-        return self._result(snapshot, assignments, unassigned)
+        return DispatchWithReasons(self._result(snapshot, assignments, list(reasons)), reasons)
 
     def replan_active(self, snapshot, spatial, vehicles, events, previous_result, *,
                       current_road_by_vehicle=None):
@@ -143,7 +158,7 @@ class NetworkXDispatchProvider:
                 or previous_result['state_version'] >= snapshot['state_version']):
             raise ProviderError('invalid_replan_version', 400)
 
-        graph = self._build_graph(snapshot, spatial, vehicles, events)
+        graph = self.build_graph(snapshot, spatial, vehicles, events)
         vehicle_nodes = {vehicle['vehicle_id']: vehicle['node_id'] for vehicle in vehicles}
         previous = {item['event_id']: item['vehicle_id'] for item in previous_result['assignments']}
         if (len(previous) != len(previous_result['assignments'])

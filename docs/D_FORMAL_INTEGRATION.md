@@ -1,5 +1,7 @@
 # D 岗四牌楼联调复验
 
+正式团队配置和最新复验见 [四牌楼正式调度交付](D_OFFICIAL_SIPAILOU.md)。本页记录此前固定演练配置及其证据。
+
 ## A 正式路网上的调度演练
 
 空间数据使用 [A 的 aa8ae31](https://github.com/mitarai-toilet/cityrescue/commit/aa8ae31) 交付的 `data/campuses/seu_sipailou`。校区 ID 为 `SEU-SPL-01`，包含 1,616 个节点、717 段道路和 113 栋建筑。四份空间文件按字节复制到单独的演练目录，保留 A 的原始 ID、几何和通行方向。后端使用 [E 的 24709f6](https://github.com/mitarai-toilet/cityrescue/commit/24709f6) 中的原版入口和 C 仿真模块。

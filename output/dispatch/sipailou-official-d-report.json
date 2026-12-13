@@ -1,0 +1,155 @@
+{
+  "campus_id": "SEU-SPL-01",
+  "campus_verified": false,
+  "node_count": 1616,
+  "road_count": 717,
+  "building_count": 113,
+  "dispatch_data_origin": "synthetic",
+  "status": "passed",
+  "dispatch": {
+    "scenario_id": "SEU-SPL-FLOOD-01",
+    "initial": [
+      {
+        "event_id": "SEU-SPL-EX-E01",
+        "vehicle_id": "SEU-SPL-EX-V01",
+        "road_ids": [
+          "SEU-SPL-R00142-T003",
+          "SEU-SPL-R00141-T001",
+          "SEU-SPL-R00141-T002",
+          "SEU-SPL-R00141-T003",
+          "SEU-SPL-R00141-T004"
+        ],
+        "eta_min": 0.50127,
+        "outcome": "assigned"
+      },
+      {
+        "event_id": "SEU-SPL-EX-E02",
+        "vehicle_id": "SEU-SPL-EX-V02",
+        "road_ids": [
+          "SEU-SPL-R00139-T002",
+          "SEU-SPL-R00139-T001",
+          "SEU-SPL-R00141-T001",
+          "SEU-SPL-R00142-T004"
+        ],
+        "eta_min": 0.50739,
+        "outcome": "assigned"
+      }
+    ],
+    "waiting": "SEU-SPL-EX-E03",
+    "manual_closed_road": "SEU-SPL-R00142-T003",
+    "detour": {
+      "event_id": "SEU-SPL-EX-E01",
+      "vehicle_id": "SEU-SPL-EX-V01",
+      "road_ids": [
+        "SEU-SPL-R00142-T002",
+        "SEU-SPL-R00142-T001",
+        "SEU-SPL-R00142-T006",
+        "SEU-SPL-R00142-T005",
+        "SEU-SPL-R00142-T004",
+        "SEU-SPL-R00141-T001",
+        "SEU-SPL-R00141-T002",
+        "SEU-SPL-R00141-T003",
+        "SEU-SPL-R00141-T004"
+      ],
+      "eta_min": 0.6945,
+      "outcome": "assigned"
+    },
+    "unreachable": {
+      "event_id": "SEU-SPL-EX-E01",
+      "vehicle_id": "SEU-SPL-EX-V01",
+      "road_ids": [],
+      "eta_min": null,
+      "outcome": "unreachable",
+      "reason": "当前确认节点至事件节点无可通行路线"
+    },
+    "dispatch_state_versions": [
+      0,
+      1,
+      2
+    ],
+    "evidence_ids": [
+      "run-bcfaec8dcf4a4f749c5ed5fd6d763ec9-dispatch-0",
+      "run-bcfaec8dcf4a4f749c5ed5fd6d763ec9-dispatch-1",
+      "run-bcfaec8dcf4a4f749c5ed5fd6d763ec9-dispatch-2"
+    ],
+    "access_policy": {
+      "restricted_count": 99,
+      "access_sample": "SEU-SPL-R00013-T001",
+      "access_sample_remained_closed": true,
+      "hazard_sample": "SEU-SPL-R00143-T003",
+      "hazard_sources": [
+        "hazard",
+        "manual"
+      ],
+      "hazard_remained_closed": true,
+      "evidence_id": "run-2e1f05a303114881b9e2429c41995806-dispatch-0"
+    }
+  },
+  "flood_evolution": {
+    "scenario_id": "SEU-SPL-FLOOD-01",
+    "before": {
+      "event_id": "SEU-SPL-EX-E03",
+      "vehicle_id": "SEU-SPL-EX-V01",
+      "road_ids": [
+        "SEU-SPL-R00143-T003",
+        "SEU-SPL-R00143-T002",
+        "SEU-SPL-R00143-T001",
+        "SEU-SPL-R00140-T004",
+        "SEU-SPL-R00140-T003",
+        "SEU-SPL-R00140-T002",
+        "SEU-SPL-R00140-T001",
+        "SEU-SPL-R00165-T001",
+        "SEU-SPL-R00137-T003",
+        "SEU-SPL-R00137-T004"
+      ],
+      "eta_min": 0.90198,
+      "outcome": "assigned"
+    },
+    "after": {
+      "event_id": "SEU-SPL-EX-E03",
+      "vehicle_id": "SEU-SPL-EX-V01",
+      "road_ids": [
+        "SEU-SPL-R00142-T003",
+        "SEU-SPL-R00141-T001",
+        "SEU-SPL-R00141-T002",
+        "SEU-SPL-R00138",
+        "SEU-SPL-R00157",
+        "SEU-SPL-R00161",
+        "SEU-SPL-R00137-T002",
+        "SEU-SPL-R00137-T003",
+        "SEU-SPL-R00137-T004"
+      ],
+      "eta_min": 0.9546299999999999,
+      "outcome": "assigned"
+    },
+    "frames": [
+      {
+        "time_min": 0,
+        "state": "open",
+        "depth_m": 0.0
+      },
+      {
+        "time_min": 20,
+        "state": "caution",
+        "depth_m": 0.13
+      },
+      {
+        "time_min": 50,
+        "state": "closed",
+        "depth_m": 0.325
+      }
+    ],
+    "closed_road": "SEU-SPL-R00143-T003",
+    "closure_source": "hazard",
+    "dispatch_state_versions": [
+      1,
+      2
+    ],
+    "stale_version_http": 409,
+    "manual_closures": 0,
+    "evidence_ids": [
+      "run-21f38b3c2cfb4dc6ae4cff6fb8be85fe-dispatch-0",
+      "run-21f38b3c2cfb4dc6ae4cff6fb8be85fe-dispatch-1"
+    ]
+  }
+}
