@@ -8,7 +8,10 @@
   "params": {
     "road_status": {
       "SEU-SPL-R00141-T001": "closed",
-      "SEU-SPL-R00164-T003": "caution"
+      "SEU-SPL-R00164-T003": "closed",
+      "SEU-SPL-R00164-T002": "caution",
+      "SEU-SPL-R00154-T002": "caution",
+      "SEU-SPL-R00154-T003": "caution"
     },
     "building_risk": {
       "SEU-SPL-B00089": "medium",
