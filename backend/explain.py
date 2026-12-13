@@ -53,8 +53,10 @@ def explain_dispatch(evidence, previous=None):
             excluded = [rid for rid in original['road_ids'] if states[rid]['status'] == 'closed']
             line += f"旧路线 {_route(original)}（{_eta(original)}），新路线 {_route(assignment)}（{_eta(assignment)}）。"
             if excluded:
+                sources = evidence.get('closure_sources', {})
                 line += '原路线当前封闭路段：' + '、'.join(
-                    f"{rid}（{states[rid].get('source', '未知来源')}）" for rid in excluded) + '。'
+                    f"{rid}（{'、'.join(sources.get(rid, [states[rid].get('source', '未知来源')]))}）"
+                    for rid in excluded) + '。'
             if original['eta_min'] is not None and assignment['eta_min'] is not None:
                 line += f"ETA 变化 {assignment['eta_min'] - original['eta_min']:+.2f} 分钟。"
         lines.append(line)
@@ -63,6 +65,9 @@ def explain_dispatch(evidence, previous=None):
         code = reasons.get(event_id)
         lines.append(f"任务 {event_id} 未分配：{REASONS.get(code, '模块未提供可解释原因')}（{code}）。"
                      if code else f"任务 {event_id} 未分配，模块未提供原因。")
+    if evidence.get('access_restrictions'):
+        lines.append(f"本次路网按演练权限策略排除 {len(evidence['access_restrictions'])} 条道路。"
+                     '证据区分 access（权限限制）、hazard（灾害禁行）和 manual（人工封路）。')
     return {
         'run_id': evidence['run_id'], 'state_version': evidence['state_version'],
         'summary': '\n'.join(lines),

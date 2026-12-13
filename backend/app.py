@@ -10,6 +10,7 @@ from backend.simulation import FixtureSimulationProvider, RunStore, SimulationPr
 from backend.dispatching import DispatchProvider, FixtureDispatchProvider, validate_inputs
 from backend.integration import IntegrationService
 from backend.explain import explain_dispatch
+from backend.road_access import load_access
 
 
 class CreateRun(BaseModel):
@@ -95,7 +96,8 @@ def create_app(data_directory: Path = DEFAULT_DATA, simulation_provider: Simulat
             raise CampusDataError("invalid_dispatch_data", "Invalid vehicle or event dataset") from exc
         return {"vehicles": vehicles, "events": events}
 
-    store = RunStore(simulation_provider if simulation_provider is not None else FixtureSimulationProvider(Path(data_directory)), spatial_loader)
+    store = RunStore(simulation_provider if simulation_provider is not None else FixtureSimulationProvider(Path(data_directory)),
+                     spatial_loader, access_loader=lambda spatial: load_access(Path(data_directory), spatial))
     # One store per app/worker. No global current run or implicit GET mutations.
     application.state.simulation_runs = store
 
