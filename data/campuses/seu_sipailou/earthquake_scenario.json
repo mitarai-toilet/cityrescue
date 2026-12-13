@@ -1,0 +1,12 @@
+{
+  "scenario_id": "SEU-SPL-EARTHQUAKE-01",
+  "campus_id": "SEU-SPL-01",
+  "hazard_type": "earthquake",
+  "params": {
+    "affected_road_ids": ["SEU-SPL-R00142-T003"],
+    "building_risk": {"SEU-SPL-B00067": "high"}
+  },
+  "duration_min": 60,
+  "step_min": 10,
+  "seed": 43
+}

@@ -15,7 +15,7 @@ def digest(directory):
             for p in directory.rglob('*') if p.is_file()}
 
 
-def test_configured_synthetic_and_real_spatial_readiness():
+def test_configured_synthetic_and_real_spatial_readiness(tmp_path):
     files = digest(DEFAULT_DATA)
     synthetic = preflight(DEFAULT_DATA)
     assert synthetic['ready'] and all(c['status'] == 'PASS' for c in synthetic['checks'].values())
@@ -23,12 +23,18 @@ def test_configured_synthetic_and_real_spatial_readiness():
     assert digest(DEFAULT_DATA) == files
     files = digest(SIPAILOU)
     official = preflight(SIPAILOU)
-    assert official['status'] == 'BLOCKED' and not official['ready']
+    assert official['status'] == 'WARNING' and official['ready']
     assert official['checks']['spatial']['status'] == official['checks']['access']['status'] == 'PASS'
     assert official['counts']['restricted_roads'] == 99
-    assert set(official['missing_files']) == {'flood_scenario.json', 'earthquake_scenario.json', 'vehicles.json', 'events.json'}
+    assert not official['missing_files']
     assert {'campus.verified=false', '天津路门内侧连接不完整'} <= set(official['warnings'])
     assert digest(SIPAILOU) == files
+    incomplete = tmp_path / 'spatial-only'
+    missing = {'flood_scenario.json', 'earthquake_scenario.json', 'vehicles.json', 'events.json'}
+    shutil.copytree(SIPAILOU, incomplete, ignore=shutil.ignore_patterns(*missing))
+    blocked = preflight(incomplete)
+    assert blocked['status'] == 'BLOCKED' and not blocked['ready']
+    assert set(blocked['missing_files']) == missing
 
 
 @pytest.mark.parametrize('error,check', [('campus','flood'), ('road','earthquake'), ('node','dispatch_inputs'),

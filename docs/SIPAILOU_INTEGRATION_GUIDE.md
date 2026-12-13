@@ -1,14 +1,20 @@
 # 四牌楼正式校园接入指南
 
-当前四牌楼实际数据加载与最终系统验收均为 **BLOCKED**，等待 A 修正数据包并通过验收。两个合成校园只用于接口和数据隔离测试。
+四牌楼空间数据已通过加载验收。此目录提供在四牌楼真实路网上运行的模拟演练配置，灾情、车辆、任务和 ETA 均属演练。现场通行权、参数适用性及最终系统验收仍待确认。
 
 ## 1. 准备数据目录
 
 将 A 已验收的数据放在独立目录，保留原始 ID、坐标和已核验的来源标记。校区实体使用 campus.json，路网及建筑使用 nodes.geojson、roads.geojson、buildings.geojson。按 v0.1 冻结实体填写 GeoJSON properties，Node 点坐标由加载器转为 position。加载入口为 backend/campus.py。
 
-与 C 提供同目录的 flood_scenario.json 和 earthquake_scenario.json，两个 Scenario 的 campus_id 均等于 campus.json。明确区分教学演练参数和已核验测量值，如有显式地震影响道路，使用交付路网中存在的 ID。C Provider 由 backend/c_hazard.py 加载同一目录，洪涝运行可以预览多个对齐快照，每次只激活其中一个。
+同目录的 flood_scenario.json 和 earthquake_scenario.json 均指向 `SEU-SPL-01`。C Provider 由 backend/c_hazard.py 加载同一目录，洪涝运行可以预览多个对齐快照，每次只激活其中一个。
 
-与 D 按已验收 Node ID 另备 vehicles.json、events.json，两个文件均为实体数组。后端在 GET /api/v1/campus/dispatch-inputs 校验 Schema、唯一 ID 和节点引用。冻结 Event 没有任务能力字段。若演练确实需要能力策略，由团队为 D 另行约定，不写入公共实体。
+vehicles.json 和 events.json 按已验收的 Node ID 提供两车三任务。后端在 GET /api/v1/campus/dispatch-inputs 校验 Schema、唯一 ID 和节点引用。冻结 Event 没有任务能力字段，此案例按现有通用调度规则执行。
+
+### 模拟假设与点位
+
+- 洪涝采用 80 mm/h 模拟降雨和 10 mm/h 排水，警戒深度 0.10 m、封路深度 0.30 m，seed 42。用路段 `SEU-SPL-R00143-T003` 的汇水系数 5 演示局部道路封闭，将邻近的中大院实体 `SEU-SPL-B00067` 绑定至该路段作为建筑积水风险代理。其余未配置关联的建筑风险为未知。
+- 地震用 seed 43，固定关闭中央大道连接路段 `SEU-SPL-R00142-T003`，将中大院示例实体设为高风险。参数用于呈现路网变化和建筑风险标识。
+- 五个车辆、任务点均位于资料中的校园边界内，属于保守权限策略下最大的有向强连通分量。所验收路线避开限制路段及天津路门。C 复核水深阈值、汇水参数和建筑风险代理，D 复核点位、道路通行及演练车辆能力。
 
 ## 2. 启动正式前后端
 
@@ -46,10 +52,10 @@ D 与 E 交付至少两辆车与三个待处理任务，车辆填写能力，任
 如包含刻意不可达的任务，在同目录 `preflight_expectations.json` 的
 `expected_unreachable_event_ids` 数组中列出。仍需有至少一个可正常调度、封路后可绕行的案例。
 
-在仓库根目录，用已验收的目录替换 PowerShell 变量值：
+在仓库根目录指定四牌楼数据目录并启动：
 
 ```powershell
-$env:CITYRESCUE_DATA_DIR = '<已验收的四牌楼目录>'
+$env:CITYRESCUE_DATA_DIR = 'data/campuses/seu_sipailou'
 .\.venv\Scripts\python.exe -m uvicorn backend.configured_app:create_configured_app --factory --host 127.0.0.1 --port 8000
 ```
 
