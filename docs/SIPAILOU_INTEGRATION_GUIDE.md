@@ -12,6 +12,40 @@
 
 ## 2. 启动正式前后端
 
+先从仓库根目录执行配置预检：
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.preflight --data-dir data/campuses/seu_sipailou
+```
+
+省略 `--data-dir` 时读取 `CITYRESCUE_DATA_DIR`，该变量未设置则检查备用合成校园。
+JSON 输出列出校园、实体数量、各项检查、缺失文件、错误及警告。
+`PASS` 和 `WARNING` 退出 0，`FAIL` 退出 1，`BLOCKED` 退出 2。
+后两者表示正式演练启动条件尚未满足。
+
+四牌楼每条道路需在 `side_tables/roads_osm_topology_attributes.csv` 有唯一完整记录。
+字段按 `road_id` 关联，读取 `access` 及两列复核信息。空值与 `yes` 不增加限制。
+`permissive`、`private`、`permit` 和未知值均按演练策略限制。旁表缺失、结构损坏、
+漏行、重复 ID 或悬空 ID 会阻止创建运行。空间数据可单独加载供核对。
+
+完成通行核验后，由团队将明确批准的限制道路加入同目录
+`road_access_overrides.json`。格式示例中的 ID 和内容应替换为真实核验记录。
+
+```json
+{
+  "<road_id>": {"reason": "<批准理由>", "source": "<核验记录或许可出处>"}
+}
+```
+
+新运行读取新配置，既有运行与历史证据保留原决策。灾害和人工封路仍独立生效。
+构建或修改配置时保留 A 原始空间文件及旁表。
+
+C 交付同校区的两种 Scenario，洪涝需由现有 C 模型计算至少六个合法时间片。
+D 与 E 交付至少两辆车与三个待处理任务，车辆填写能力，任务填写优先级，二者引用
+参与当前有向路网的节点。预检使用洪涝初始生效帧和 D 的路网验证方向、限制和绕行。
+如包含刻意不可达的任务，在同目录 `preflight_expectations.json` 的
+`expected_unreachable_event_ids` 数组中列出。仍需有至少一个可正常调度、封路后可绕行的案例。
+
 在仓库根目录，用已验收的目录替换 PowerShell 变量值：
 
 ```powershell
