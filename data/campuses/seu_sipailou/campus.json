@@ -1,0 +1,8 @@
+{
+ "campus_id": "SEU-SPL-01",
+ "name": "东南大学四牌楼校区",
+ "coordinate_system": "WGS84",
+ "data_origin": "real",
+ "data_source": "OpenStreetMap / Overpass API（道路与节点抓取时间 2026-11-25T06:07:15Z；建筑轮廓抓取时间 2026-12-07），ODbL 1.0，© OpenStreetMap contributors",
+ "verified": false
+}
