@@ -1,6 +1,6 @@
 # cityrescue
 
-CITYRESCUE AI 提供合成校园上的洪涝、地震、调度与进行中重规划。九龙湖 OpenStreetMap 演练使用独立入口。
+CITYRESCUE AI 在四牌楼空间数据上提供洪涝、地震、调度与进行中重规划演练。备用合成校园与九龙湖演练各有独立入口。
 
 ## 技术架构
 
@@ -14,7 +14,7 @@ CITYRESCUE AI 提供合成校园上的洪涝、地震、调度与进行中重规
 | 目录/角色 | 职责 |
 |---|---|
 | `frontend/` · B | React 地图和交互；消费统一契约 |
-| `data/` · A | 校园空间数据、来源/许可与核验记录；真实数据待提供 |
+| `data/` · A | 四牌楼空间数据、来源/许可与核验记录 |
 | `simulation/` · C | 洪涝/地震情景适配器与道路状态 |
 | `dispatch/` · D | NetworkX 路网、车辆任务分配及封路重规划 |
 | `backend/` · E（队长） | FastAPI、AI/规则解释和系统集成 |
@@ -23,20 +23,25 @@ CITYRESCUE AI 提供合成校园上的洪涝、地震、调度与进行中重规
 
 ## 本地运行
 
-需要 Python 3.11+。在仓库根目录执行：
+Windows 需 Python 3.11+、Node.js 20.19+ 或 22.12+（22 系列及更新版本）、npm。浏览器验收使用已安装的 Microsoft Edge。首次在仓库根目录执行：
 
 ```powershell
+py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn backend.configured_app:create_configured_app --factory --host 127.0.0.1 --port 8000
+npm.cmd --prefix frontend ci
 ```
 
-服务默认地址为 `http://127.0.0.1:8000`，健康检查为 `GET /health`。另开终端运行：
+常用命令：
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest
+.\scripts\preflight.ps1
+.\scripts\start.ps1
+.\scripts\stop.ps1
+.\scripts\start_demo.ps1
+.\scripts\acceptance.ps1
 ```
 
-中期固定案例可使用 backend.app:app。统一运行和九龙湖独立演练见[前端说明](frontend/README.md)。
+默认前端为 http://127.0.0.1:5173，后端为 http://127.0.0.1:8000。用 `-BackendPort` 和 `-FrontendPort` 调整端口，后台运行可加 `-NoBrowser`。停止后再切换正式与备用模式。验收使用独立端口及运行目录。日志在 `.cityrescue/`。故障排查、演练步骤及数据限制见 [四牌楼接入指南](docs/SIPAILOU_INTEGRATION_GUIDE.md) 和[前端说明](frontend/README.md)。
 
 ## 契约
 

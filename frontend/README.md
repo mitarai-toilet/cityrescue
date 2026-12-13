@@ -2,29 +2,20 @@
 
 ## 正式集成
 
-在仓库根目录启动统一后端。默认使用合成校园、C 灾害模型与 D NetworkX 调度。
+先按仓库 README 安装依赖，再从仓库根目录启动前后端。默认使用四牌楼数据、C 灾害模型与 D NetworkX 调度。
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn backend.configured_app:create_configured_app --factory --host 127.0.0.1 --port 8000
+.\scripts\start.ps1
+.\scripts\stop.ps1
 ```
 
-在另一终端：
-
-```powershell
-Set-Location frontend
-npm.cmd ci
-npm.cmd run dev -- --host 127.0.0.1
-```
-
-浏览器打开 http://127.0.0.1:5173。Vite 同源代理 /api，默认目标为 8000。
-后端使用其他端口时，启动 Vite 前设置 `$env:CITYRESCUE_API_URL`。
-正式模式保持 `VITE_CITYRESCUE_MODE` 未设置，部署静态构建时需要同源代理 /api。
-构建命令为 `npm.cmd run build`。正式浏览器检查位于 `checks/unified.browser.js`。
+两端就绪后自动打开 http://127.0.0.1:5173。脚本设置 Vite 的同源 API 代理。
+用 `.scripts\start_demo.ps1` 显式启动备用合成校园。正式浏览器验收运行
+`.scripts\acceptance.ps1 -Scope Formal`，复用 `checks/unified.browser.js`。
 
 校园路网就绪后会先显示地图。建筑、灾害情景和演练车辆与任务各自加载，失败时可在对应区块重试。没有演练输入时，仍可启动已加载的灾害情景、查看时间片和手动登记求救任务。车辆尚未加载时，派车操作不可用。
 
-可用 C 的部分四牌楼数据复验这条流程。按上方启动正式后端前，在仓库根目录执行 `$env:CITYRESCUE_DATA_DIR = (Join-Path $PWD 'member_c/sipailou/spl_campus')`，然后在 Edge 运行 `frontend/checks/partial-campus.browser.js`。该目录能提供真实片区路网、建筑和灾害情景，未提供车辆和任务输入。它用于验证部分接口可用时的前端行为。
+部分资源故障由正式浏览器回归中的请求中断和重试覆盖。独立的 `checks/partial-campus.browser.js` 保留用于开发时的部分数据接口验证。
 
 ### 洪涝时间轴与决策解释
 

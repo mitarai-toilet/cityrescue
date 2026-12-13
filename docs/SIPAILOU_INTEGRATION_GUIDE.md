@@ -21,10 +21,11 @@ vehicles.json 和 events.json 按已验收的 Node ID 提供两车三任务。�
 先从仓库根目录执行配置预检：
 
 ```powershell
-.\.venv\Scripts\python.exe -m scripts.preflight --data-dir data/campuses/seu_sipailou
+.\scripts\preflight.ps1
 ```
 
-省略 `--data-dir` 时读取 `CITYRESCUE_DATA_DIR`，该变量未设置则检查备用合成校园。
+PowerShell 入口默认指定四牌楼数据并检查端口及工具环境。仅检查数据时可执行
+`.\.venv\Scripts\python.exe -m scripts.preflight --data-dir data/campuses/seu_sipailou`。
 JSON 输出列出校园、实体数量、各项检查、缺失文件、错误及警告。
 `PASS` 和 `WARNING` 退出 0，`FAIL` 退出 1，`BLOCKED` 退出 2。
 后两者表示正式演练启动条件尚未满足。
@@ -52,22 +53,24 @@ D 与 E 交付至少两辆车与三个待处理任务，车辆填写能力，任
 如包含刻意不可达的任务，在同目录 `preflight_expectations.json` 的
 `expected_unreachable_event_ids` 数组中列出。仍需有至少一个可正常调度、封路后可绕行的案例。
 
-在仓库根目录指定四牌楼数据目录并启动：
+按 README 完成首次安装后执行：
 
 ```powershell
-$env:CITYRESCUE_DATA_DIR = 'data/campuses/seu_sipailou'
-.\.venv\Scripts\python.exe -m uvicorn backend.configured_app:create_configured_app --factory --host 127.0.0.1 --port 8000
+.\scripts\start.ps1
+.\scripts\stop.ps1
+.\scripts\start_demo.ps1
+.\scripts\acceptance.ps1
 ```
 
-在另一终端启动 Vite，正式模式保持 VITE_CITYRESCUE_MODE 未设置：
+默认打开 http://127.0.0.1:5173，后端使用 8000。端口冲突时传入空闲的
+`-BackendPort` 和 `-FrontendPort`。缺少依赖时按 README 安装。
+预检失败时先检查输出中的具体文件和错误；就绪超时时查看启动输出所指的后端和前端日志。
+重复启动会报错，用停止命令结束当前服务，再选择所需模式。后台运行可加 `-NoBrowser`。
+验收默认覆盖构建、后端、四牌楼和备用浏览器回归，范围选项为 `All`、`Formal`、`Demo`、`Build`。
+调度、历史和证据在单后端进程内，重启后需新建运行。
 
-```powershell
-Set-Location frontend
-npm.cmd ci
-npm.cmd run dev -- --host 127.0.0.1
-```
-
-浏览 http://127.0.0.1:5173。前端通过同源代理访问 API，默认后端端口为 8000。后端改用其他端口时，在启动 Vite 前设置 CITYRESCUE_API_URL。切回备用合成校园时，在 PowerShell 删除 CITYRESCUE_DATA_DIR 环境变量并重启后端。后端进程内运行和历史随重启丢失。
+四牌楼空间数据源为 OpenStreetMap / Overpass，许可为 ODbL 1.0，署名为 © OpenStreetMap contributors。
+99 段路保持保守限制。降雨、地震影响与资源需求用于演练，估算车速和建筑高度仍待现场复核。
 
 ## 3. 首次正式回归
 
