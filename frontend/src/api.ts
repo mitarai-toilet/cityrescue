@@ -18,6 +18,7 @@ export interface Road {
 }
 export interface Building {
   building_id: string;
+  name?: string;
   geometry: Polygon | MultiPolygon;
 }
 export interface Graph {

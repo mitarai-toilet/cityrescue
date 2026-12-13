@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import ReferenceMap from './ReferenceMap';
 import DispatchExplanation from './DispatchExplanation';
+import { isSipailou, riskColors } from './exerciseLayers';
 import { CampusResourceStatus, useCampusResource } from './CampusResource';
 import {
   ApiError, api, exerciseMode, type Building, type Dispatch, type Assignment,
@@ -10,6 +11,8 @@ import { applyDispatch, newBoard, readDraft, reserveVehicles, writeDraft } from 
 
 const statusNames: Record<RoadStatus, string> = { open: '正常', caution: '警戒', closed: '封闭' };
 const originNames = { synthetic: '合成数据', estimated: '估算数据', real: '真实数据' };
+const riskNames = { high: '高风险', medium: '中风险', low: '低风险', unknown: '未评估' };
+const riskOrder = { high: 0, medium: 1, low: 2, unknown: 3 };
 const unassignedLabels: Record<string, string> = {
   insufficient_vehicles: '本轮可用车辆已分配完',
   vehicles_unavailable: '当前所有车辆暂不可用',
@@ -403,6 +406,15 @@ function App() {
   const fixtureTasks = examples?.events ?? [];
   const mapState = isPreviewing ? preview : run;
   const road = mapState?.roads.find((item) => item.road_id === roadId);
+  const sipailou = isSipailou(graph);
+  const risks = new Map(mapState?.buildings.map((state) => [state.building_id, state.risk_level]));
+  const riskRows = buildings.map(({ building_id, name }) => ({
+    id: building_id, name, risk: risks.get(building_id) ?? 'unknown',
+  })).sort((a, b) => riskOrder[a.risk] - riskOrder[b.risk]);
+  const assessed = riskRows.filter(({ risk }) => risk !== 'unknown').length;
+  const restricted = sipailou && !isPreviewing
+    ? run?.roads.filter((r) => r.status === 'closed' && r.source === 'baseline').length : 0;
+  const showPoints = !run || showExercise;
   const canReplan = Boolean(run && active && activeNode && focusedResult && !needsSync &&
     focusedResult.version < run.state_version);
 
@@ -419,31 +431,57 @@ function App() {
           </span>
         </div>
       </header>
-        <main className="workspace">
+        <main className="workspace" data-campus={graph?.campus.campus_id}>
           <section className="map-panel" aria-labelledby="map-title">
             <div className="map-heading">
               <div>
-                <h2 id="map-title">{graph?.campus.name ?? (exerciseMode ? '东南大学九龙湖校区' : '校园地图')}</h2>
-                {graph && <p>{originNames[graph.campus.data_origin]} · {graph.campus.campus_id}</p>}
-                {graph?.campus.campus_id === 'SEU-SPL-01' && <p>模拟演练 · 校园资料未经现场核验 · 部分建筑高度与车速为估算</p>}
+                <div className="campus-title">
+                  <h2 id="map-title">{graph?.campus.name ?? (exerciseMode ? '东南大学九龙湖校区' : '校园地图')}</h2>
+                  {graph && <span className="muted">{graph.campus.campus_id}
+                    {sipailou && /OpenStreetMap/i.test(graph.campus.data_source) && ' · OpenStreetMap 路网与建筑'}
+                  </span>}
+                </div>
+                {graph && (sipailou ? <p>
+                  <strong>模拟演练</strong> · 灾情、车辆、任务及 ETA 均为模拟
+                  {!graph.campus.verified && ' · 校园资料未经现场核验'}
+                </p> : <p>{originNames[graph.campus.data_origin]}</p>)}
               </div>
               {run && <label className="checkbox layer-switch"><input type="checkbox" checked={showExercise} disabled={isPreviewing}
                 onChange={(event) => setShowExercise(event.target.checked)} />{exerciseMode ? '显示演练图层' : '显示运行图层'}</label>}
             </div>
             <ReferenceMap graph={graph} buildings={buildings} graphUnavailable={graphResource.status === 'error'}
               exercise={graph && ((run && showExercise) || !exerciseMode) ? {
-              graph, buildings, run: showExercise ? mapState : null, vehicles: run ? vehicles : examples?.vehicles ?? [],
-              events: (run ? events : fixtureTasks).filter((event) => event.status !== 'completed'),
+              graph, buildings, run: showExercise ? mapState : null,
+              vehicles: !showPoints ? [] : run ? vehicles : examples?.vehicles ?? [],
+              events: showPoints ? (run ? events : fixtureTasks).filter((event) => event.status !== 'completed') : [],
               current: needsSync || !showExercise || isPreviewing ? emptyAssignments : currentRoutes,
               previous: !showExercise || isPreviewing ? emptyAssignments : needsSync ? [...previousRoutes, ...currentRoutes] : previousRoutes,
               focusedTaskId: focusedId, focusedVehicleId: focusedResult?.assignment?.vehicle_id,
               roadId, nodeId, onRoad: setRoadId, onNode: setNodeId, onTask: focusTask,
             } : null} />
-            <div className="map-context">
-              <span>{exerciseMode ? 'OpenStreetMap 校园地理' : '校园空间与设施'}</span>
+            {((run && showExercise) || (sipailou && !run)) && <div className="legend" aria-label="演练图例">
+              {run && mapState ? <>
+                <span><i className="key open" />正常</span>
+                <span><i className="key caution" />警戒</span>
+                <span><i className="key closed" />封闭</span>
+                {!!restricted && <span><i className="key restricted" />权限限行 {restricted} 段</span>}
+                {sipailou && (['high', 'medium', 'low'] as const).map((risk) =>
+                  riskRows.some((row) => row.risk === risk) && <span key={risk}>
+                    <i className="key building" style={{ backgroundColor: riskColors[risk] }} />{riskNames[risk]}建筑
+                  </span>)}
+              </> : <span><i className="key unknown" />路况未加载</span>}
+              <span><i className="key vehicle" />救援车辆</span>
+              <span><i className="key event" />求救点</span>
+              {run && !isPreviewing && <>
+                <span><i className="key current" />当前路线</span>
+                <span><i className="key previous" />旧路线</span>
+              </>}
+            </div>}
+            {(!sipailou || !run || !showExercise || isPreviewing) && <div className="map-context" data-preview={isPreviewing}>
+              <span>{exerciseMode ? 'OpenStreetMap 校园地理' : sipailou ? '四牌楼校园路网' : '校园空间与设施'}</span>
               <span>{isPreviewing ? `历史预览 · 第 ${previewTime} 分钟`
-                : run ? '灾害快照与调度结果' : '启动情景后查看灾害状态'}</span>
-            </div>
+                : !run ? '启动情景后查看灾害状态' : showExercise ? '灾害快照与调度结果' : '运行图层已隐藏'}</span>
+            </div>}
             {!exerciseMode && run?.scenario?.hazard_type === 'flood' && <section className="timeline" aria-labelledby="timeline-title">
               <div className="timeline-header">
                 <h2 id="timeline-title">洪涝时间轴</h2>
@@ -459,7 +497,7 @@ function App() {
               </div> : <p className="muted">当前运行没有可查看的洪涝时间片。</p>}
               {previewTime !== null && <div className="timeline-preview">
                 <p className="muted" role="status">{previewError || (preview
-                  ? '正在查看仿真记录。人工封路与调度操作在当前生效时间片可用。'
+                  ? '正在查看仿真记录。预览不含权限限行和人工封路，调度使用生效时间片。'
                   : '正在加载时间片…')}</p>
                 <div className="timeline-actions">
                   <button type="button" onClick={clearPreview} disabled={busy}>返回当前</button>
@@ -468,25 +506,13 @@ function App() {
                 </div>
               </div>}
             </section>}
-            {run && showExercise && <div className="legend" aria-label="演练图例">
-              <span><i className="key open" />正常</span>
-              <span><i className="key caution" />警戒</span>
-              <span><i className="key closed" />封闭</span>
-              <span><i className="key vehicle" />救援车辆</span>
-              <span><i className="key event" />求救点</span>
-              {!isPreviewing && <>
-                <span><i className="key current" />当前路线</span>
-                <span><i className="key previous" />旧路线</span>
-              </>}
-            </div>
-            }
             {run &&
             <section className="results" aria-labelledby="result-title">
               <div className="result-header">
                 <h2 id="result-title">调度结果</h2>
                 {run && <div><span>当前路网 v{run.state_version}</span> · <span>历史 {dispatchHistory.length} 次</span></div>}
               </div>
-              {dispatchHistory.length > 0 && <details>
+              {dispatchHistory.length > 0 && <details className="history">
                 <summary>查看调度历史</summary>
                 <ol className="task-list">
                   {dispatchHistory.map(({ result: record, unassigned_reasons }, index) => <li key={index}>
@@ -564,7 +590,9 @@ function App() {
           <aside className="controls" aria-label="调度操作" aria-busy={busy}>
             <header className="controls-heading">
               <h2>演练控制</h2>
-              <p>{run ? '管理任务、道路和车辆' : '演练沿校区道路进行'}</p>
+              <p>{sipailou && graph
+                ? `${graph.nodes.length.toLocaleString('zh-CN')} 个节点 · ${graph.roads.length} 段道路${buildingsResource.status === 'ready' ? ' · ' + buildings.length + ' 栋建筑' : ''}`
+                : run ? '管理任务、道路和车辆' : '演练沿校区道路进行'}</p>
             </header>
             {!graph ? (
               <section className="connection-status">
@@ -606,13 +634,20 @@ function App() {
               </ul>
               <a href="https://www.openstreetmap.org/way/171389014" target="_blank" rel="noreferrer">查看 OpenStreetMap 原图</a>
             </section>}
-            {!exerciseMode && <section>
-              <h2>建筑风险</h2>
+            {!exerciseMode && <section className="building-risk">
+              <div className="result-header">
+                <h2>建筑风险</h2>
+                {riskRows.length > 0 && <span>已评估 {assessed} / {riskRows.length}</span>}
+              </div>
               <CampusResourceStatus resource={buildingsResource} label="建筑数据" retryLabel="重试建筑数据" />
-              {buildingsResource.status === 'ready' && (buildings.length > 0 ? <ul className="task-list">{buildings.map((building) => {
-                const risk = mapState?.buildings.find((state) => state.building_id === building.building_id)?.risk_level ?? 'unknown';
-                return <li key={building.building_id}>{building.building_id} · {{ low: '低风险', medium: '中风险', high: '高风险', unknown: '未评估' }[risk]}</li>;
-              })}</ul> : <p className="muted">当前校区没有建筑轮廓。</p>)}
+              {buildingsResource.status === 'ready' && (riskRows.length > 0
+                ? <ul className="risk-list" aria-label="建筑风险明细" tabIndex={0} key={mapState?.time_min}>
+                  {riskRows.map(({ id, name, risk }) => <li key={id} data-risk={risk}>
+                    <i style={{ backgroundColor: riskColors[risk] }} />
+                    <span>{id} · {riskNames[risk]}</span>
+                    {name && name !== '未命名建筑' && <span title={name}>{name}</span>}
+                  </li>)}
+                </ul> : <p className="muted">当前校区没有建筑轮廓。</p>)}
             </section>}
             {examplesResource.status !== 'ready' && <section aria-label="演练输入">
               <h2>演练车辆与任务</h2>
@@ -664,6 +699,8 @@ function App() {
                 : <p className="muted">双向通行</p>}
               {road && <p className={`muted road-status ${road.status}`}>
                 {statusNames[road.status]}{!isPreviewing && manualRoads.includes(roadId) ? ' · 人工封路' : ''}
+                {sipailou && road.status === 'closed' && road.source === 'baseline' && ' · 演练权限限行'}
+                {road.status === 'closed' && road.source === 'hazard' && ' · 灾害封路'}
                 {road.depth_m !== null ? ` · 水深 ${road.depth_m} m` : ''}
               </p>}
               <div className="row equal">
@@ -695,6 +732,11 @@ function App() {
             {(notice || error || busy) && <div className={error ? 'feedback error' : 'feedback'} role={error ? 'alert' : 'status'}>
               {busy ? '正在请求后端…' : error || notice}
             </div>}
+            {sipailou && <section className="source-note" aria-label="数据来源及限制">
+              <h2>数据来源及限制</h2>
+              <p>{graph.campus.data_source}</p>
+              <p>部分建筑高度与车速为估算值，天津路门内侧连接不完整。仅供演练，请勿用于现场导航。</p>
+            </section>}
             </>}
           </aside>
         </main>

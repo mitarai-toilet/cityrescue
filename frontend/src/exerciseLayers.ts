@@ -2,7 +2,64 @@ import type { Map as MapLibreMap, GeoJSONSource } from 'maplibre-gl';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import type { Assignment, Building, Graph, MapState, RescueEvent, Vehicle } from './api';
 
-export const roadColors = { open: '#527f7b', caution: '#b76a18', closed: '#b54045', unknown: '#78888b' };
+export const isSipailou = (graph?: Graph) => graph?.campus.campus_id === 'SEU-SPL-01';
+const roadColors = { open: '#46827a', caution: '#c0770c', closed: '#cf3439', restricted: '#795976', unknown: '#829597' };
+export const riskColors = { low: '#70b297', medium: '#efb448', high: '#db5350', unknown: '#cbd4d6' };
+
+// Render the existing point layers with local icons. The tip stays on the
+// actual node even when a vehicle and an event share the same coordinates.
+function markerImage(vehicle: boolean) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 60;
+  canvas.height = 72;
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(2, 2);
+  ctx.fillStyle = vehicle ? '#103e72' : '#a32266';
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(9, 22);
+  ctx.lineTo(vehicle ? 4 : 26, 34);
+  ctx.lineTo(21, 22);
+  ctx.stroke();
+  ctx.fill();
+  ctx.beginPath();
+  if (vehicle) ctx.roundRect(2, 1, 26, 25, 6);
+  else ctx.arc(15, 14, 13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#fff';
+  if (vehicle) {
+    ctx.fillRect(8, 11, 14, 5);
+    ctx.fillRect(12.5, 6.5, 5, 14);
+  } else {
+    ctx.fillRect(13.5, 6.5, 3, 10);
+    ctx.fillRect(13.5, 18.5, 3, 3);
+  }
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
+}
+
+// Use names from Building only. Rasterizing short labels locally keeps the
+// offline style free of external glyph requests and lets MapLibre avoid collisions.
+const landmarks = new Set(['东南大学大礼堂', '四牌楼图书馆', '南门', '李文正楼', '东南大学校医院',
+  '中大院', '逸夫科技馆', '中大校友会堂', '东南院', '体育馆', '微波楼', '榴园宾馆', '莘园餐厅', '软件学院']);
+function landmarkImage(name: string) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 2 * (name.length * 12 + 10);
+  canvas.height = 42;
+  const ctx = canvas.getContext('2d')!;
+  ctx.font = '600 24px "Microsoft YaHei UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#f7faf5';
+  ctx.lineWidth = 6;
+  ctx.strokeText(name, canvas.width / 2, 21);
+  ctx.fillStyle = '#344b53';
+  ctx.fillText(name, canvas.width / 2, 21);
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
+}
 
 export interface ExerciseLayers {
   graph: Graph;
@@ -34,42 +91,53 @@ export function addExerciseLayers(map: MapLibreMap, current: () => ExerciseLayer
   }
 
   map.addLayer({ id: 'risk-buildings', type: 'fill', source: 'risk-buildings',
-    paint: { 'fill-color': ['match', ['get', 'risk'], 'low', '#73ae94', 'medium', '#e0ac59',
-      'high', '#c85c5c', '#a1a3a4'], 'fill-outline-color': '#68777a', 'fill-opacity': .72 } });
+    paint: { 'fill-color': ['match', ['get', 'risk'], 'low', riskColors.low, 'medium', riskColors.medium,
+      'high', riskColors.high, riskColors.unknown], 'fill-opacity': .94 } });
+  map.addLayer({ id: 'building-outline', type: 'line', source: 'risk-buildings',
+    paint: { 'line-color': ['case', ['==', ['get', 'risk'], 'high'], '#a92428', '#9cacb2'],
+      'line-width': ['case', ['==', ['get', 'risk'], 'high'], 2, 1] } });
+  map.addLayer({ id: 'road-casing', type: 'line', source: 'roads',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 2, 16, 6, 19, 11],
+      'line-color': '#ffffff' } });
   map.addLayer({ id: 'roads', type: 'line', source: 'roads',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: {
-      'line-width': ['case', ['get', 'selected'], 6, ['==', ['get', 'status'], 'open'], 2, 4],
-      'line-opacity': ['case', ['get', 'selected'], 1, ['==', ['get', 'status'], 'open'], .56, 1],
+      'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.4,
+        16, ['case', ['get', 'selected'], 7, ['in', ['get', 'status'], ['literal', ['open','unknown']]], 2.6, 5],
+        19, ['case', ['get', 'selected'], 10, 6]],
       'line-color': ['match', ['get', 'status'], 'open', roadColors.open, 'caution',
-        roadColors.caution, 'closed', roadColors.closed, roadColors.unknown],
+        roadColors.caution, 'closed', roadColors.closed, 'restricted', roadColors.restricted, roadColors.unknown],
     } });
   map.addLayer({ id: 'closed-road-pattern', type: 'line', source: 'roads',
-    filter: ['==', ['get', 'status'], 'closed'],
-    paint: { 'line-color': '#fff4ec', 'line-width': 1.5, 'line-dasharray': [2, 3] } });
+    filter: ['in', ['get', 'status'], ['literal', ['closed', 'restricted']]],
+    paint: { 'line-color': '#fff4ec', 'line-width': 2, 'line-dasharray': [2, 3] } });
   map.addLayer({ id: 'previous', type: 'line', source: 'previous',
-    paint: { 'line-color': '#3b484e', 'line-width': 3, 'line-dasharray': [2, 2],
+    paint: { 'line-color': '#283441', 'line-width': 4, 'line-dasharray': [1.6, 1.6],
       'line-opacity': ['case', ['get', 'emphasized'], 1, .34] },
     layout: { 'line-cap': 'round' } });
   map.addLayer({ id: 'current-outline', type: 'line', source: 'current',
     paint: { 'line-color': '#f7fcfb', 'line-width': ['case', ['get', 'emphasized'], 10, 5] },
     layout: { 'line-cap': 'round', 'line-join': 'round' } });
   map.addLayer({ id: 'current', type: 'line', source: 'current',
-    paint: { 'line-color': '#156fb4', 'line-width': ['case', ['get', 'emphasized'], 6, 3],
-      'line-opacity': ['case', ['get', 'emphasized'], 1, .4] },
+    paint: { 'line-color': '#1261d4', 'line-width': ['case', ['get', 'emphasized'], 6, 3],
+      'line-opacity': ['case', ['get', 'emphasized'], 1, .6] },
     layout: { 'line-cap': 'round', 'line-join': 'round' } });
   map.addLayer({ id: 'nodes', type: 'circle', source: 'nodes',
     paint: { 'circle-color': '#f8fcfa', 'circle-stroke-color': '#476765',
-      'circle-stroke-width': ['case', ['get', 'selected'], 3, 1.5],
-      'circle-radius': ['case', ['get', 'selected'], 6, 2.2] } });
-  map.addLayer({ id: 'vehicles', type: 'circle', source: 'vehicles',
-    paint: { 'circle-color': '#156fb4', 'circle-radius': ['case', ['get', 'selected'], 9, 6], 'circle-stroke-color': '#fff',
-      'circle-opacity': ['case', ['get', 'emphasized'], 1, .45],
-      'circle-stroke-width': 2, 'circle-translate': [-7, -9] } });
-  map.addLayer({ id: 'events', type: 'circle', source: 'events',
-    paint: { 'circle-color': '#923c70', 'circle-radius': ['case', ['get', 'selected'], 9, 6], 'circle-stroke-color': '#fff',
-      'circle-opacity': ['case', ['get', 'emphasized'], 1, .45],
-      'circle-stroke-width': 2, 'circle-translate': [7, -9] } });
+      'circle-stroke-width': ['case', ['get', 'selected'], 3, 1],
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 14, ['case', ['get', 'selected'], 5, 0],
+        16, ['case', ['get', 'selected'], 6, 1.25], 18, ['case', ['get', 'selected'], 6, 2.5]] } });
+  map.addLayer({ id: 'landmark-labels', type: 'symbol', source: 'risk-buildings', minzoom: 15,
+    filter: ['has', 'label'], layout: { 'icon-image': ['get', 'label'], 'icon-padding': 5 } });
+  for (const id of ['vehicles', 'events']) {
+    const vehicle = id === 'vehicles';
+    map.addImage(id, markerImage(vehicle), { pixelRatio: 2 });
+    map.addLayer({ id, type: 'symbol', source: id, layout: {
+      'icon-image': id, 'icon-allow-overlap': true, 'icon-offset': [vehicle ? 11 : -11, -16],
+      'icon-size': ['case', ['get', 'selected'], 1.15, 1],
+    }, paint: { 'icon-opacity': ['case', ['get', 'emphasized'], 1, .65] } });
+  }
 
   map.on('click', ({ point }) => {
     const handlers = current();
@@ -98,7 +166,9 @@ export function renderExercise(map: MapLibreMap, props: ExerciseLayers | null) {
   }
   const nodes = new Map(props.graph.nodes.map((node) => [node.node_id, node.position]));
   const roads = new Map(props.graph.roads.map((road) => [road.road_id, road.geometry]));
-  const status = new Map(props.run?.roads.map((road) => [road.road_id, road.status]));
+  const sipailou = isSipailou(props.graph);
+  const status = new Map(props.run?.roads.map((road) => [road.road_id,
+    sipailou && road.status === 'closed' && road.source === 'baseline' ? 'restricted' : road.status]));
   const point = (id: string, nodeId: string, focusedId: string | null | undefined) => {
     const geometry = nodes.get(nodeId);
     return geometry ? [feature(geometry, { id, selected: id === focusedId, emphasized: !props.focusedTaskId || id === focusedId })] : [];
@@ -111,10 +181,17 @@ export function renderExercise(map: MapLibreMap, props: ExerciseLayers | null) {
       })] : [];
     }));
   const risks = new Map(props.run?.buildings.map((building) => [building.building_id, building.risk_level]));
+  const labels = new Set<string>();
   const sources = {
-    'risk-buildings': props.buildings.map((building) => feature(building.geometry, {
-      id: building.building_id, risk: risks.get(building.building_id) ?? 'unknown',
-    })),
+    'risk-buildings': props.buildings.map(({ building_id: id, geometry, name }) => {
+      const risk = risks.get(id) ?? 'unknown';
+      if (sipailou && name && landmarks.has(name) && !labels.has(name)) {
+        labels.add(name);
+        if (!map.hasImage(name)) map.addImage(name, landmarkImage(name), { pixelRatio: 2 });
+        return feature(geometry, { id, risk, label: name });
+      }
+      return feature(geometry, { id, risk });
+    }),
     roads: props.graph.roads.map((road) => feature(road.geometry, {
       id: road.road_id, status: status.get(road.road_id) ?? 'unknown', selected: road.road_id === props.roadId,
     })),
