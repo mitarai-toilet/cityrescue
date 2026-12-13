@@ -110,6 +110,51 @@ h1 { font-size: clamp(1rem, 1.7vw, 1.28rem); font-weight: 650; letter-spacing: -
 .key.vehicle { background: #156fb4; }
 .key.event { background: #923c70; }
 .results { display: grid; gap: 10px; padding: 16px 18px; }
+.timeline {
+  display: grid;
+  gap: 9px;
+  padding: 12px 18px;
+  border-block-end: 1px solid #dbe5e9;
+  background: #f7fafb;
+}
+.timeline-header, .timeline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 12px;
+}
+.timeline-frames { display: flex; gap: 6px; overflow-x: auto; padding: 4px; margin: -4px; }
+.timeline-frames button { flex: 1 0 auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.timeline-frames button[aria-current="time"]:not(:disabled) { border-color: #287184; color: #155568; }
+.timeline-frames button[aria-pressed="true"]:not(:disabled) { background: #e5f2f6; border-color: #287184; }
+.timeline-preview { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.timeline-actions { justify-content: flex-start; }
+.route-blocked, .explanation-error { color: #94302a; }
+.explanation {
+  flex: 1 0 100%;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  margin-block: 3px 9px;
+  padding: 12px;
+  border: 1px solid #d9e4e8;
+  border-radius: 7px;
+  background: #f7fafb;
+  font-size: .85rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.explanation h3 { margin: 0; font-size: .95rem; }
+.explanation-summary { white-space: pre-line; max-width: 75ch; }
+.explanation .evidence { border-block-start: 1px solid #d9e4e8; padding-block-start: 6px; }
+.evidence-id { margin-block: 4px; }
+.evidence-data { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 10px; }
+.evidence-data dt { font-weight: 600; }
+.evidence-data dd { margin: 0; }
+.explanation ul { margin: 0; padding-inline-start: 18px; }
+.explanation ul li { display: list-item; }
+.evidence-roads ul { max-height: 11rem; overflow: auto; }
 .result { display: flex; gap: 8px 15px; justify-content: space-between; align-items: start; flex-wrap: wrap;
   padding-block-start: 10px; border-block-start: 1px solid #dce5ea; font-size: .86rem; }
 .result p { margin-block-start: 3px; }

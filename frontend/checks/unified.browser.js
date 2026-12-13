@@ -20,8 +20,17 @@ async (page, capture = async () => {}) => {
   const buildings = await json('/campus/buildings');
   const inputs = await json('/campus/dispatch-inputs');
   const scenarios = await json('/scenarios');
+  for (const resource of ['/campus/buildings', '/campus/dispatch-inputs', '/scenarios']) {
+    await page.route(url(resource), (route) => route.abort(), { times: 1 });
+  }
+  await page.reload();
   await page.getByRole('heading', {name: campus.campus.name}).waitFor();
   await button('回到校区').click();
+  const canvas = await page.locator('.map-canvas canvas').elementHandle();
+  await button('重试建筑数据').click();
+  await button('重试灾害情景').click();
+  await page.getByText(buildings[0].building_id + ' · 未评估', { exact: true }).waitFor();
+  check(await canvas.evaluate((node) => node.isConnected), 'Retrying buildings replaced the campus map');
   check(await page.getByText('未评估', {exact: false}).count() === buildings.length, 'Pre-run buildings must be unknown');
   check(!(await page.evaluate(() => performance.getEntriesByType('resource').some((r) =>
     /exercise\/examples|jiulonghu\.json/.test(r.name)))), 'Formal mode loaded the standalone exercise');
@@ -42,6 +51,8 @@ async (page, capture = async () => {}) => {
   const floodState = await json(floodPath + '/state');
   check(floodState.roads.length === campus.roads.length && floodState.buildings.length === buildings.length, 'Incomplete flood states');
   await page.getByText(/固定情景回放|仿真 · 合成数据/).waitFor();
+  check(await button('调度待处理任务').isDisabled(), 'Dispatch was enabled before vehicles were loaded');
+  await button('重试演练输入').click();
   await capture('02-flood');
   await button('载入三项演示任务').click();
   const initial = await post(() => button('调度待处理任务').click(), '/dispatch');

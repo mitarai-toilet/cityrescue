@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import ReferenceMap from './ReferenceMap';
+import DispatchExplanation from './DispatchExplanation';
+import { CampusResourceStatus, useCampusResource } from './CampusResource';
 import {
-  ApiError, api, exerciseMode, type Building, type Dispatch, type Assignment, type ExerciseExamples, type Graph,
-  type RescueEvent, type RoadStatus, type Scenario, type Snapshot,
+  ApiError, api, exerciseMode, type Building, type Dispatch, type Assignment,
+  type RoadStatus, type Snapshot, type Timeline, type TimeSlice,
 } from './api';
 import { applyDispatch, newBoard, readDraft, reserveVehicles, writeDraft } from './operations';
 
@@ -16,14 +18,8 @@ const unassignedLabels: Record<string, string> = {
   event_not_pending: '任务不处于待处理状态',
 };
 const emptyAssignments: Assignment[] = [];
+const emptyBuildings: Building[] = [];
 const taskStatus = { pending: '待处理', assigned: '已分配', in_progress: '执行中', completed: '已完成', unreachable: '不可达' };
-
-interface CampusData {
-  graph: Graph;
-  buildings: Building[];
-  examples: ExerciseExamples;
-  scenarios: Scenario[];
-}
 
 function describeError(error: unknown) {
   if (!(error instanceof ApiError)) return '连接失败。检查调度后端是否运行，再重试。';
@@ -48,17 +44,34 @@ function routeReason(reason?: string | null) {
 }
 
 function App() {
-  const [data, setData] = useState<CampusData | null>(null);
-  const [scenarioId, setScenarioId] = useState('');
+  const graphResource = useCampusResource(api.graph);
+  const buildingsResource = useCampusResource(api.buildings);
+  const scenariosResource = useCampusResource(api.scenarios);
+  const examplesResource = useCampusResource(api.examples);
+  const graph = graphResource.status === 'ready' ? graphResource.data : undefined;
+  const buildings = buildingsResource.status === 'ready' ? buildingsResource.data : emptyBuildings;
+  const scenarios = scenariosResource.status === 'ready' ? scenariosResource.data : [];
+  const examples = examplesResource.status === 'ready' ? examplesResource.data : null;
+  const [selectedScenario, setSelectedScenario] = useState('');
+  const scenarioId = scenarios.some((scenario) => scenario.scenario_id === selectedScenario)
+    ? selectedScenario : scenarios[0]?.scenario_id ?? '';
   const [run, setRun] = useState<Snapshot | null>(null);
   const [draft] = useState(readDraft);
+  const [draftChecked, setDraftChecked] = useState(!draft);
   const [showExercise, setShowExercise] = useState(true);
-  const [runId, setRunId] = useState(draft?.runId ?? null);
-  const [board, setBoard] = useState(() => draft?.board ?? newBoard());
+  const [runId, setRunId] = useState<string | null>(null);
+  const [board, setBoard] = useState(newBoard);
   const { vehicles, events, results } = board;
   const [needsSync, setNeedsSync] = useState(Boolean(draft));
   const [confirmStart, setConfirmStart] = useState(false);
   const [dispatchHistory, setDispatchHistory] = useState<Dispatch[]>([]);
+  const [explanationIndex, setExplanationIndex] = useState<number | null>(null);
+  const [timeline, setTimeline] = useState<Timeline | null>(null);
+  const [previewRequest, setPreviewRequest] = useState<{ time: number } | null>(null);
+  const [previewFrame, setPreviewFrame] = useState<TimeSlice | null>(null);
+  const previewTime = previewRequest?.time ?? null;
+  const preview = previewFrame?.run_id === runId && previewFrame?.time_min === previewTime ? previewFrame : null;
+  const [previewError, setPreviewError] = useState('');
   const [roadId, setRoadId] = useState('');
   const [manualRoads, setManualRoads] = useState<string[]>([]);
   const [nodeId, setNodeId] = useState('');
@@ -72,11 +85,31 @@ function App() {
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
 
-  async function refreshRun(runId: string) {
+  function clearPreview() {
+    setPreviewRequest(null);
+    setPreviewFrame(null);
+    setPreviewError('');
+  }
+
+  async function refreshRun(runId: string, initialState?: Snapshot) {
+    const knownState = initialState ?? (run?.run_id === runId ? run : null);
+    const isFlood = (state: Snapshot) => !exerciseMode && state.scenario?.hazard_type === 'flood';
+    const getTimeline = () => api.timeline(runId).catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    });
     for (let attempt = 0; attempt < 2; attempt++) {
-      const [state, history] = await Promise.all([api.state(runId), api.history(runId)]);
-      if ((history.changes.at(-1)?.state_version ?? 0) !== state.state_version) continue;
+      const [state, history, fetchedTimeline] = await Promise.all([
+        attempt === 0 && initialState ? initialState : api.state(runId),
+        api.history(runId),
+        knownState && isFlood(knownState) ? getTimeline() : null,
+      ]);
+      const currentTimeline = !knownState && isFlood(state) ? await getTimeline() : fetchedTimeline;
+      if (state.run_id !== runId || history.run_id !== runId || history.state_version !== state.state_version ||
+        (currentTimeline && (currentTimeline.run_id !== runId || currentTimeline.state_version !== state.state_version ||
+          currentTimeline.time_min !== state.time_min))) continue;
       setRun(state);
+      setTimeline(currentTimeline);
       setDispatchHistory(history.dispatches);
       const closed = new Set<string>();
       for (const change of history.changes) {
@@ -133,6 +166,7 @@ function App() {
       if (updatesRun && (!(caught instanceof ApiError) || [404, 409, 500, 502, 503, 504].includes(caught.status))) {
         setNeedsSync(true);
         if (runId && caught instanceof ApiError && caught.status === 409) {
+          clearPreview();
           await recoverRun(runId).catch(() => {});
         }
       }
@@ -143,82 +177,137 @@ function App() {
     }
   }
 
-  function loadCampus() {
-    return perform(async () => {
-      const [graph, examples, scenarios, buildings] = await Promise.all([api.graph(), api.examples(), api.scenarios(), api.buildings()]);
-      setData({ graph, examples, scenarios, buildings });
-      setScenarioId(scenarios[0]?.scenario_id ?? '');
-      setNodeId(graph.nodes[0]?.node_id ?? '');
-      setRoadId(graph.roads[0]?.road_id ?? '');
-      if (runId && draft?.campusId !== graph.campus.campus_id) {
-        setRunId(null);
-        setBoard(newBoard());
-        setNeedsSync(false);
-      } else if (runId) {
-        const restored = await recoverRun(runId);
-        setScenarioId(restored.scenario_id);
-        setNotice('已恢复此标签页的演示任务，并同步后端路网。');
-      }
-    });
-  }
-
-  useEffect(() => { void loadCampus(); }, []);
   useEffect(() => {
-    if (data) writeDraft(runId, board, data.graph.campus.campus_id);
-  }, [runId, board, data]);
+    if (!graph) return;
+    setNodeId(graph.nodes[0]?.node_id ?? '');
+    setRoadId(graph.roads[0]?.road_id ?? '');
+    setDraftChecked(true);
+    if (!draft || draft.campusId !== graph.campus.campus_id) {
+      setNeedsSync(false);
+      return;
+    }
+    setRunId(draft.runId);
+    setBoard(draft.board);
+    void perform(async () => {
+      const restored = await recoverRun(draft.runId);
+      setSelectedScenario(restored.scenario_id);
+      setNotice('已恢复此标签页的演示任务，并同步后端路网。');
+    });
+  }, [graph, draft]);
+  useEffect(() => {
+    if (runId && examples?.vehicles.length) {
+      setBoard((existing) => existing.vehicles.length ? existing : { ...existing, vehicles: examples.vehicles });
+    }
+  }, [runId, examples]);
+  useEffect(() => {
+    if (graph && draftChecked) writeDraft(runId, board, graph.campus.campus_id);
+  }, [runId, board, graph, draftChecked]);
+  useEffect(() => {
+    if (!runId || !previewRequest) return;
+    const { time } = previewRequest;
+    const controller = new AbortController();
+    void api.preview(runId, time, controller.signal).then((frame) => {
+      if (controller.signal.aborted) return;
+      if (frame.run_id !== runId || frame.time_min !== time) throw new ApiError(502, null);
+      setPreviewFrame(frame);
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      setPreviewError(error instanceof ApiError && error.status === 404
+        ? '该时间片不可用，请选择其他时间片。' : '无法加载预览，请重试或返回当前。');
+    });
+    return () => controller.abort();
+  }, [runId, previewRequest]);
 
   function startRun() {
-    if (!data) return;
+    if (!graph || !scenarioId || !draftChecked) return;
     return perform(async () => {
       const created = await api.start(scenarioId);
       setRunId(created.run_id);
       setRun(null);
+      setTimeline(null);
+      clearPreview();
       setDispatchHistory([]);
+      setExplanationIndex(null);
       setNeedsSync(true);
-      setBoard(newBoard(data.examples.vehicles));
+      setBoard(newBoard(examples?.vehicles));
       setFocusedId(null);
-      setRoadId(data.graph.roads[0]?.road_id ?? '');
-      setNodeId(data.graph.nodes[0]?.node_id ?? '');
+      setRoadId(graph.roads[0]?.road_id ?? '');
+      setNodeId(graph.nodes[0]?.node_id ?? '');
       setActiveNode('');
       setShowExercise(true);
       setConfirmStart(false);
       setUnavailable(false);
       await refreshRun(created.run_id);
-      setNotice('灾害情景已启动。可添加求救任务或载入演示任务。');
+      setNotice(examples?.events.length ? '灾害情景已启动。可添加求救任务或载入演示任务。' : '灾害情景已启动。可查看灾情或添加求救任务。');
     });
   }
 
   function syncRun() {
     if (!runId) return;
     return perform(async () => {
+      clearPreview();
       setNeedsSync(true);
       await recoverRun(runId);
       setNotice('当前运行已同步。');
     });
   }
 
+  function selectTime(time: number) {
+    if (!run || busy || needsSync) return;
+    if (time === run.time_min) {
+      clearPreview();
+      return;
+    }
+    if (time === previewTime && !previewError) return;
+    setShowExercise(true);
+    setPreviewFrame(null);
+    setPreviewError('');
+    setPreviewRequest({ time });
+  }
+
+  function activateTime() {
+    if (!run || !preview || needsSync) return;
+    return perform(async () => {
+      const next = await api.activate(run, preview.time_min);
+      clearPreview();
+      setNeedsSync(true);
+      const { state } = await refreshRun(run.run_id, next);
+      const closed = new Set(state.roads.filter((road) => road.status === 'closed').map((road) => road.road_id));
+      const affected = events.filter(({ event_id, status }) =>
+        (status === 'assigned' || status === 'in_progress') &&
+        results[event_id]?.assignment?.road_ids.some((id) => closed.has(id)));
+      setNotice(`当前生效时间为第 ${state.time_min} 分钟。${affected.length
+        ? ` ${affected.length} 项救援任务路线受阻，可检查后重规划。` : ''}`);
+    }, true);
+  }
+
+  const isPreviewing = previewTime !== null;
+  const actionsDisabled = busy || needsSync || isPreviewing;
+
   function addEvent(event: FormEvent) {
     event.preventDefault();
-    if (!run || !nodeId || busy || needsSync) return;
+    if (!run || !nodeId || actionsDisabled) return;
+    const provisionalId = examples ? null
+      : 'B-E-' + Array.from(crypto.getRandomValues(new Uint32Array(2)), (part) => part.toString(36)).join('-');
     setBoard((existing) => {
-      const occupied = new Set([...existing.events, ...(data?.examples.events ?? [])].map((item) => item.event_id));
+      const occupied = new Set([...existing.events, ...fixtureTasks].map((item) => item.event_id));
       let id = 1;
       while (occupied.has('B-E' + id)) id++;
       return { ...existing, events: [...existing.events,
-        { event_id: `B-E${id}`, node_id: nodeId, priority, demand, status: 'pending' }] };
+        { event_id: provisionalId ?? `B-E${id}`, node_id: nodeId, priority, demand, status: 'pending' }] };
     });
     setNotice('求救任务已添加。');
   }
 
   function loadFixture() {
-    if (!data) return;
+    if (!fixtureTasks.length || actionsDisabled) return;
     setBoard((existing) => ({ ...existing, events: [...existing.events, ...fixtureTasks.filter((task) =>
       !existing.events.some((event) => event.event_id === task.event_id))] }));
     setNotice('已载入当前校园的演练任务。');
   }
 
   function changeRoad(close: boolean) {
-    if (!run || !roadId || needsSync) return;
+    if (!run || !roadId || actionsDisabled) return;
     return perform(async () => {
       await api.changeRoad(run, roadId, close);
       setNeedsSync(true);
@@ -232,7 +321,7 @@ function App() {
   }
 
   function dispatchPending() {
-    if (!run || needsSync) return;
+    if (!run || !vehicles.length || !pending.length || actionsDisabled) return;
     return perform(async () => {
       const candidates = reserveVehicles(board, run.time_min, unavailable);
       const next = await api.dispatch(run, candidates, events.filter((event) => event.status === 'pending'));
@@ -256,7 +345,7 @@ function App() {
   function changeTask(id: string, status: 'in_progress' | 'completed') {
     const task = events.find((event) => event.event_id === id);
     const assignment = results[id]?.assignment;
-    if (!task || !assignment || needsSync || !remainsPassable(assignment)) return;
+    if (!task || !assignment || actionsDisabled || !remainsPassable(assignment)) return;
     if (status === 'completed' ? task.status !== 'in_progress' : task.status !== 'assigned') return;
     setBoard((existing) => ({
       ...existing,
@@ -275,7 +364,7 @@ function App() {
     ? focusedResult?.assignment : undefined;
 
   function replan() {
-    if (!run || !active || !activeNode || !focusedTask || needsSync) return;
+    if (!run || !active || !activeNode || !focusedTask || actionsDisabled) return;
     return perform(async () => {
       const { state, history } = await refreshRun(run.run_id);
       if (state.state_version !== run.state_version) {
@@ -311,8 +400,9 @@ function App() {
     return route ? [route] : emptyAssignments;
   });
   const pending = events.filter((event) => event.status === 'pending');
-  const fixtureTasks = data?.examples.events ?? [];
-  const road = run?.roads.find((item) => item.road_id === roadId);
+  const fixtureTasks = examples?.events ?? [];
+  const mapState = isPreviewing ? preview : run;
+  const road = mapState?.roads.find((item) => item.road_id === roadId);
   const canReplan = Boolean(run && active && activeNode && focusedResult && !needsSync &&
     focusedResult.version < run.state_version);
 
@@ -333,32 +423,60 @@ function App() {
           <section className="map-panel" aria-labelledby="map-title">
             <div className="map-heading">
               <div>
-                <h2 id="map-title">{data?.graph.campus.name ?? (exerciseMode ? '东南大学九龙湖校区' : '校园地图')}</h2>
-                {data && <p>{originNames[data.graph.campus.data_origin]} · {data.graph.campus.campus_id}</p>}
+                <h2 id="map-title">{graph?.campus.name ?? (exerciseMode ? '东南大学九龙湖校区' : '校园地图')}</h2>
+                {graph && <p>{originNames[graph.campus.data_origin]} · {graph.campus.campus_id}</p>}
               </div>
-              {run && <label className="checkbox layer-switch"><input type="checkbox" checked={showExercise}
+              {run && <label className="checkbox layer-switch"><input type="checkbox" checked={showExercise} disabled={isPreviewing}
                 onChange={(event) => setShowExercise(event.target.checked)} />{exerciseMode ? '显示演练图层' : '显示运行图层'}</label>}
             </div>
-            <ReferenceMap graph={data?.graph} buildings={data?.buildings} exercise={data && ((run && showExercise) || !exerciseMode) ? {
-              graph: data.graph, buildings: data.buildings, run: showExercise ? run : null, vehicles: run ? vehicles : data.examples.vehicles,
-              events: (run ? events : data.examples.events).filter((event) => event.status !== 'completed'),
-              current: needsSync || !showExercise ? emptyAssignments : currentRoutes,
-              previous: !showExercise ? emptyAssignments : needsSync ? [...previousRoutes, ...currentRoutes] : previousRoutes,
+            <ReferenceMap graph={graph} buildings={buildings} graphUnavailable={graphResource.status === 'error'}
+              exercise={graph && ((run && showExercise) || !exerciseMode) ? {
+              graph, buildings, run: showExercise ? mapState : null, vehicles: run ? vehicles : examples?.vehicles ?? [],
+              events: (run ? events : fixtureTasks).filter((event) => event.status !== 'completed'),
+              current: needsSync || !showExercise || isPreviewing ? emptyAssignments : currentRoutes,
+              previous: !showExercise || isPreviewing ? emptyAssignments : needsSync ? [...previousRoutes, ...currentRoutes] : previousRoutes,
               focusedTaskId: focusedId, focusedVehicleId: focusedResult?.assignment?.vehicle_id,
               roadId, nodeId, onRoad: setRoadId, onNode: setNodeId, onTask: focusTask,
             } : null} />
             <div className="map-context">
               <span>{exerciseMode ? 'OpenStreetMap 校园地理' : '校园空间与设施'}</span>
-              <span>{run ? '灾害快照与调度结果' : '启动情景后查看灾害状态'}</span>
+              <span>{isPreviewing ? `历史预览 · 第 ${previewTime} 分钟`
+                : run ? '灾害快照与调度结果' : '启动情景后查看灾害状态'}</span>
             </div>
+            {!exerciseMode && run?.scenario?.hazard_type === 'flood' && <section className="timeline" aria-labelledby="timeline-title">
+              <div className="timeline-header">
+                <h2 id="timeline-title">洪涝时间轴</h2>
+                <span className="muted">当前生效 · 第 {run.time_min} 分钟 · 路网 v{run.state_version}</span>
+              </div>
+              {timeline?.times_min.length ? <div className="timeline-frames" role="group" aria-label="洪涝时间片">
+                {timeline.times_min.map((time) => <button type="button" key={time}
+                  aria-pressed={(previewTime ?? run.time_min) === time}
+                  aria-current={run.time_min === time ? 'time' : undefined}
+                  disabled={busy || needsSync} onClick={() => selectTime(time)}>
+                  {time} 分钟
+                </button>)}
+              </div> : <p className="muted">当前运行没有可查看的洪涝时间片。</p>}
+              {previewTime !== null && <div className="timeline-preview">
+                <p className="muted" role="status">{previewError || (preview
+                  ? '正在查看仿真记录。人工封路与调度操作在当前生效时间片可用。'
+                  : '正在加载时间片…')}</p>
+                <div className="timeline-actions">
+                  <button type="button" onClick={clearPreview} disabled={busy}>返回当前</button>
+                  <button type="button" className="primary" onClick={activateTime}
+                    disabled={busy || needsSync || !preview}>设为当前时间片</button>
+                </div>
+              </div>}
+            </section>}
             {run && showExercise && <div className="legend" aria-label="演练图例">
               <span><i className="key open" />正常</span>
               <span><i className="key caution" />警戒</span>
               <span><i className="key closed" />封闭</span>
               <span><i className="key vehicle" />救援车辆</span>
               <span><i className="key event" />求救点</span>
-              <span><i className="key current" />当前路线</span>
-              <span><i className="key previous" />旧路线</span>
+              {!isPreviewing && <>
+                <span><i className="key current" />当前路线</span>
+                <span><i className="key previous" />旧路线</span>
+              </>}
             </div>
             }
             {run &&
@@ -375,6 +493,10 @@ function App() {
                     <span>{record.assignments.map((item) => item.event_id + ' / ' + item.vehicle_id +
                       (item.outcome === 'unreachable' ? '（不可达）' : '')).join('，') || '无车辆分配'}
                     {record.unassigned_events.length > 0 && ' · 未分配 ' + record.unassigned_events.map((id) => unassigned_reasons?.[id] ? id + '（' + unassigned_reasons[id] + '）' : id).join('，')}</span>
+                    {!exerciseMode && <button type="button" className="result-focus" aria-expanded={explanationIndex === index}
+                      onClick={() => setExplanationIndex(explanationIndex === index ? null : index)}>查看解释</button>}
+                    {!exerciseMode && explanationIndex === index && <DispatchExplanation
+                      key={run.run_id + ':' + index} runId={run.run_id} index={index} version={record.state_version} />}
                   </li>)}
                 </ol>
               </details>}
@@ -382,11 +504,15 @@ function App() {
               {taskResults.map(([id, { assignment, startNode, previous: old, version, unassignedReason }]) => {
                 const task = eventById.get(id);
                 const stale = needsSync || version !== run?.state_version;
-                const versionNote = stale ? ` · 路网 v${version} 的结果已过期` : '';
+                const versionLabel = exerciseMode || needsSync
+                  ? `路网 v${version} 的结果已过期` : `路网 v${version} 的历史结果`;
+                const versionNote = stale ? ` · ${versionLabel}` : '';
                 if (!assignment) return <p className="unassigned" key={id}>
                   未分配：{id} · {unassignedReason ? unassignedLabels[unassignedReason] ?? '调度模块返回未识别原因' : '调度模块未提供原因'}
                   {unassignedReason && <small>（{unassignedReason}）</small>}{versionNote}
                 </p>;
+                const blockedRoads = (task?.status === 'assigned' || task?.status === 'in_progress')
+                  ? assignment.road_ids.filter((road) => roadStates.get(road) === 'closed') : [];
                 return <article className={`result${focusedId === id ? ' selected' : ''}`} key={id}>
                   <div>
                     <button type="button" className="result-focus" aria-pressed={focusedId === id}
@@ -414,15 +540,19 @@ function App() {
                         </option>)}
                       </select>
                     </label>}
-                    {stale && <p className="muted">路网 v{version} 的结果已过期</p>}
-                    {stale && !needsSync && <p className="muted">{remainsPassable(assignment)
-                      ? '原路线仍可通行' : '原路线当前不可通行'}</p>}
+                    {stale && <p className="muted">{versionLabel}</p>}
+                    {!needsSync && !isPreviewing && blockedRoads.length > 0 && <p className="route-blocked">
+                      路线受阻 · {blockedRoads.join('、')}
+                    </p>}
+                    {stale && !needsSync && !isPreviewing && remainsPassable(assignment) && <p className="muted">原路线仍可通行</p>}
                   </div>
                   <div className="result-action">
                     <strong>{eta(assignment.eta_min)}</strong>
-                    {task?.status === 'assigned' && <button type="button" disabled={busy || needsSync || !remainsPassable(assignment)}
+                    {!isPreviewing && blockedRoads.length > 0 && focusedId !== id && <button type="button"
+                      disabled={actionsDisabled} onClick={() => focusTask(id)}>选中受阻任务</button>}
+                    {task?.status === 'assigned' && <button type="button" disabled={actionsDisabled || !remainsPassable(assignment)}
                       onClick={() => changeTask(id, 'in_progress')}>开始执行</button>}
-                    {task?.status === 'in_progress' && <button type="button" disabled={busy || needsSync || !remainsPassable(assignment)}
+                    {task?.status === 'in_progress' && <button type="button" disabled={actionsDisabled || !remainsPassable(assignment)}
                       onClick={() => changeTask(id, 'completed')}>标记完成</button>}
                   </div>
                 </article>;
@@ -435,30 +565,30 @@ function App() {
               <h2>演练控制</h2>
               <p>{run ? '管理任务、道路和车辆' : '演练沿校区道路进行'}</p>
             </header>
-            {!data ? (
+            {!graph ? (
               <section className="connection-status">
-                {error ? <><p role="alert">{error}</p><button onClick={loadCampus}>重试连接</button></>
-                  : <p role="status">正在连接调度后端…</p>}
+                <CampusResourceStatus resource={graphResource} label="校园路网" retryLabel="重试校园路网" />
               </section>
             ) : <>
             <section>
               <h2>灾害情景</h2>
-              <div className="row">
-                <select aria-label="灾害情景" value={scenarioId} disabled={busy} onChange={(event) => setScenarioId(event.target.value)}>
-                  {data.scenarios.map((scenario) => <option key={scenario.scenario_id} value={scenario.scenario_id}>
+              <CampusResourceStatus resource={scenariosResource} label="灾害情景" retryLabel="重试灾害情景" />
+              {scenariosResource.status === 'ready' && (scenarios.length > 0 ? <div className="row">
+                <select aria-label="灾害情景" value={scenarioId} disabled={busy} onChange={(event) => setSelectedScenario(event.target.value)}>
+                  {scenarios.map((scenario) => <option key={scenario.scenario_id} value={scenario.scenario_id}>
                     {scenario.hazard_type === 'flood' ? '洪涝' : '地震'} · {scenario.scenario_id}
                   </option>)}
                 </select>
                 <button type="button" className={!runId ? 'primary' : ''} onClick={() => runId && events.length
-                  ? setConfirmStart(true) : void startRun()} disabled={busy || !scenarioId}>
+                  ? setConfirmStart(true) : void startRun()} disabled={busy || !draftChecked || !scenarioId}>
                   {runId ? '启动新情景' : '启动情景'}
                 </button>
-              </div>
+              </div> : <p className="muted">当前校区没有可启动的灾害情景。</p>)}
               {run && <p className="muted">{run.scenario_id} · {run.mode === 'fixture_replay' ? '固定情景回放' : '仿真'} · {originNames[run.data_origin]}</p>}
               {confirmStart && <div className="feedback">
                 <p>启动新情景会清除当前标签页中的任务和路线。</p>
                 <div className="row equal">
-                  <button type="button" onClick={startRun} disabled={busy}>确认启动</button>
+                  <button type="button" onClick={startRun} disabled={busy || !scenarioId}>确认启动</button>
                   <button type="button" onClick={() => setConfirmStart(false)} disabled={busy}>保留当前情景</button>
                 </div>
               </div>}
@@ -477,19 +607,24 @@ function App() {
             </section>}
             {!exerciseMode && <section>
               <h2>建筑风险</h2>
-              <ul className="task-list">{data.buildings.map((building) => {
-                const risk = run?.buildings.find((state) => state.building_id === building.building_id)?.risk_level ?? 'unknown';
+              <CampusResourceStatus resource={buildingsResource} label="建筑数据" retryLabel="重试建筑数据" />
+              {buildingsResource.status === 'ready' && (buildings.length > 0 ? <ul className="task-list">{buildings.map((building) => {
+                const risk = mapState?.buildings.find((state) => state.building_id === building.building_id)?.risk_level ?? 'unknown';
                 return <li key={building.building_id}>{building.building_id} · {{ low: '低风险', medium: '中风险', high: '高风险', unknown: '未评估' }[risk]}</li>;
-              })}</ul>
+              })}</ul> : <p className="muted">当前校区没有建筑轮廓。</p>)}
+            </section>}
+            {examplesResource.status !== 'ready' && <section aria-label="演练输入">
+              <h2>演练车辆与任务</h2>
+              <CampusResourceStatus resource={examplesResource} label="演练车辆与任务" retryLabel="重试演练输入" />
             </section>}
             {run && <>
             <section>
               <h2>求救任务</h2>
               <form onSubmit={addEvent}>
-                <fieldset disabled={!run || busy || needsSync}>
+                <fieldset disabled={actionsDisabled}>
                   <label className="wide">求救节点
                     <select value={nodeId} onChange={(event) => setNodeId(event.target.value)}>
-                      {data.graph.nodes.map((node) => <option key={node.node_id}>{node.node_id}</option>)}
+                      {graph.nodes.map((node) => <option key={node.node_id}>{node.node_id}</option>)}
                     </select>
                   </label>
                   <label>优先级
@@ -505,7 +640,7 @@ function App() {
                 </fieldset>
               </form>
               <button type="button" className="link-button" onClick={loadFixture}
-                disabled={!run || busy || needsSync || fixtureTasks.every((task) => events.some((event) => event.event_id === task.event_id))}>
+                disabled={actionsDisabled || fixtureTasks.every((task) => events.some((event) => event.event_id === task.event_id))}>
                 {fixtureTasks.length === 3 ? '载入三项演示任务' : '载入当前校园演练任务'}
               </button>
               {events.length > 0 && <ul className="task-list">
@@ -520,38 +655,39 @@ function App() {
               <h2>道路管制</h2>
               <label>路段
                 <select value={roadId} disabled={!run || busy || needsSync} onChange={(event) => setRoadId(event.target.value)}>
-                  {data.graph.roads.map((item) => <option key={item.road_id} value={item.road_id}>{item.road_id}</option>)}
+                  {graph.roads.map((item) => <option key={item.road_id} value={item.road_id}>{item.road_id}</option>)}
                 </select>
               </label>
-              {data.graph.roads.find((item) => item.road_id === roadId)?.one_way
-                ? <p className="muted">单向 {data.graph.roads.find((item) => item.road_id === roadId)?.from_node} → {data.graph.roads.find((item) => item.road_id === roadId)?.to_node}</p>
+              {graph.roads.find((item) => item.road_id === roadId)?.one_way
+                ? <p className="muted">单向 {graph.roads.find((item) => item.road_id === roadId)?.from_node} → {graph.roads.find((item) => item.road_id === roadId)?.to_node}</p>
                 : <p className="muted">双向通行</p>}
               {road && <p className={`muted road-status ${road.status}`}>
-                {statusNames[road.status]}{manualRoads.includes(roadId) ? ' · 人工封路' : ''}
+                {statusNames[road.status]}{!isPreviewing && manualRoads.includes(roadId) ? ' · 人工封路' : ''}
                 {road.depth_m !== null ? ` · 水深 ${road.depth_m} m` : ''}
               </p>}
               <div className="row equal">
-                <button type="button" onClick={() => changeRoad(true)} disabled={busy || needsSync || !road || manualRoads.includes(roadId)}>封闭道路</button>
-                <button type="button" onClick={() => changeRoad(false)} disabled={busy || needsSync || !manualRoads.includes(roadId)}>撤销人工封路</button>
+                <button type="button" onClick={() => changeRoad(true)} disabled={actionsDisabled || !road || manualRoads.includes(roadId)}>封闭道路</button>
+                <button type="button" onClick={() => changeRoad(false)} disabled={actionsDisabled || !manualRoads.includes(roadId)}>撤销人工封路</button>
               </div>
             </section>
             <section>
               <h2>车辆调度</h2>
-              {run && <ul className="task-list">{reserveVehicles(board, run.time_min, unavailable).map((vehicle) =>
+              {vehicles.length > 0 ? <ul className="task-list">{reserveVehicles(board, run.time_min, unavailable).map((vehicle) =>
                 <li key={vehicle.vehicle_id}><strong>{vehicle.vehicle_id}</strong>
-                  <span>{vehicle.node_id} · {vehicle.available_at_min > run.time_min ? '不可调度' : '可调度'}</span></li>)}</ul>}
-              <label className="checkbox"><input type="checkbox" checked={unavailable} disabled={!run || busy || needsSync}
+                  <span>{vehicle.node_id} · {vehicle.available_at_min > run.time_min ? '不可调度' : '可调度'}</span></li>)}</ul>
+                : <p className="muted">当前运行没有已加载的车辆。</p>}
+              <label className="checkbox"><input type="checkbox" checked={unavailable} disabled={actionsDisabled || !vehicles.length}
                 onChange={(event) => setUnavailable(event.target.checked)} />模拟车辆全部不可用</label>
               {active && <label>{active.vehicle_id} 的确认节点
-                <select value={activeNode} onChange={(event) => setActiveNode(event.target.value)} disabled={busy || needsSync}>
-                  {data.graph.nodes.map((node) => <option key={node.node_id}>{node.node_id}</option>)}
+                <select value={activeNode} onChange={(event) => setActiveNode(event.target.value)} disabled={actionsDisabled}>
+                  {graph.nodes.map((node) => <option key={node.node_id}>{node.node_id}</option>)}
                 </select>
               </label>}
               <div className="row equal">
                 <button type="button" className={!canReplan ? 'primary' : ''} onClick={dispatchPending}
-                  disabled={!run || busy || needsSync || pending.length === 0}>调度待处理任务</button>
+                  disabled={actionsDisabled || pending.length === 0 || !vehicles.length}>调度待处理任务</button>
                 {active && <button type="button" className={canReplan ? 'primary' : ''} onClick={replan}
-                  disabled={busy || !canReplan}>重规划 {active.event_id}</button>}
+                  disabled={actionsDisabled || !canReplan}>重规划 {active.event_id}</button>}
               </div>
             </section>
             </>}
