@@ -12,6 +12,7 @@ node_modules/
 dist/
 .vite/
 .playwright-cli/
+.cityrescue/
 
 # Secrets and local configuration
 .env
