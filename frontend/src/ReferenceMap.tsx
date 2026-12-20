@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { LngLatBounds, Map as MapLibreMap, Marker, NavigationControl, ScaleControl, setWorkerUrl, type FilterSpecification } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import type { FeatureCollection, Position } from 'geojson';
-import { addExerciseLayers, renderExercise, type ExerciseLayers } from './exerciseLayers';
+import { addExerciseLayers, isSipailou, renderExercise, type ExerciseLayers } from './exerciseLayers';
 
 import { exerciseMode, type Graph } from './api';
 
@@ -14,6 +14,13 @@ interface ReferenceData extends FeatureCollection {
 
 const mapBounds = new LngLatBounds([118.789, 31.868], [118.842, 31.914]);
 const campusBounds = new LngLatBounds([118.8068, 31.8827], [118.8227, 31.8982]);
+// The graph includes approach roads several km beyond the campus. Frame the
+// main teaching area on arrival/reset, without clipping any features or panning.
+function sipailouView(width: number) {
+  return width < 580
+    ? new LngLatBounds([118.78765, 32.05535], [118.79125, 32.05865])
+    : new LngLatBounds([118.7858, 32.0552], [118.7920, 32.05905]);
+}
 const mapUrl = 'https://www.openstreetmap.org/way/171389014';
 const kinds = (...values: string[]): FilterSpecification =>
   ['match', ['get', 'kind'], values, true, false];
@@ -76,20 +83,22 @@ export default function ReferenceMap({ exercise, graph, buildings, graphUnavaila
 
   useEffect(() => {
     if (!target.current || (!exerciseMode && !mapGraph)) return;
-    const bounds = exerciseMode ? campusBounds : new LngLatBounds();
-    if (mapGraph) {
+    const container = target.current;
+    const sipailou = isSipailou(mapGraph);
+    const bounds = sipailou ? sipailouView(container.clientWidth) : exerciseMode ? campusBounds : new LngLatBounds();
+    if (mapGraph && !sipailou) {
       const extend = ([longitude, latitude]: Position) => bounds.extend([longitude, latitude]);
       mapGraph.nodes.forEach((node) => extend(node.position.coordinates));
       mapGraph.roads.forEach((road) => road.geometry.coordinates.forEach(extend));
     }
-    const container = target.current;
     let map: MapLibreMap;
     try {
       map = new MapLibreMap({
         container, style: { version: 8, sources: {}, layers: [
-          { id: 'ground', type: 'background', paint: { 'background-color': '#f0efe5' } },
+          { id: 'ground', type: 'background', paint: { 'background-color': sipailou ? '#f2f5ed' : '#f0efe5' } },
         ] },
-        center: bounds.isEmpty() ? [0, 0] : bounds.getCenter(), zoom: 15, minZoom: exerciseMode ? 13.5 : 0, maxZoom: 19,
+        center: bounds.isEmpty() ? [0, 0] : bounds.getCenter(), zoom: sipailou ? 16 : 15,
+        minZoom: exerciseMode ? 13.5 : 0, maxZoom: 19,
         maxBounds: exerciseMode ? mapBounds : undefined, pitchWithRotate: false, dragRotate: false,
         renderWorldCopies: false, attributionControl: false,
       });
@@ -101,6 +110,12 @@ export default function ReferenceMap({ exercise, graph, buildings, graphUnavaila
     const controller = new AbortController();
     mapRef.current = map;
     fitRef.current = () => {
+      if (sipailou) {
+        map.fitBounds(sipailouView(container.clientWidth), {
+          padding: container.clientWidth < 580 ? 17 : 26, maxZoom: 17, duration: 0,
+        });
+        return;
+      }
       const fitBounds = bounds.isEmpty() ? new LngLatBounds() : new LngLatBounds(bounds.toArray());
       if (mapGraph) {
         const extend = ([longitude, latitude]: Position) => fitBounds.extend([longitude, latitude]);
@@ -164,8 +179,9 @@ export default function ReferenceMap({ exercise, graph, buildings, graphUnavaila
     <button className="map-reset" type="button" onClick={() => fitRef.current()} disabled={status !== 'ready'}>
       回到校区
     </button>
-    {(exerciseMode || /OpenStreetMap/i.test(graph?.campus.data_source ?? '')) && <a className="map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-      © OpenStreetMap contributors
-    </a>}
+    {(exerciseMode || /OpenStreetMap/i.test(graph?.campus.data_source ?? '')) && <span className="map-attribution">
+      {graph?.campus.data_source.includes('ODbL 1.0') && 'ODbL 1.0 · '}
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
+    </span>}
   </div>;
 }

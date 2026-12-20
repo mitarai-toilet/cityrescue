@@ -3,6 +3,17 @@ import { ApiError, api, type Evidence, type ExplainResult, type RoadStatus } fro
 
 const roadStatus: Record<RoadStatus, string> = { open: '正常', caution: '警戒', closed: '封闭' };
 
+// Keep the server's summary verbatim, including whitespace. Only break up the
+// long route comparisons visually. Unrecognized prose passes straight through.
+function Summary({ text }: { text: string }) {
+  return <div className="explanation-summary">{text.split(/(?<=\n)/).map((line, index) =>
+    <p key={index}>{line.split(/(?<=[。，])(?=路段状态：|旧路线 |新路线 |原路线当前封闭路段：|ETA 变化 |不可达（)/)
+      .map((part, i) => {
+        const lead = part.match(/^(任务 [^：\n]+：|路段状态：|旧路线 |新路线 |原路线当前封闭路段：|ETA 变化 [^。]+。|不可达)/)?.[0];
+        return <span key={i}>{lead && <strong>{lead}</strong>}{part.slice(lead?.length ?? 0)}</span>;
+      })}</p>)}</div>;
+}
+
 function readError(error: unknown, subject: string) {
   return error instanceof ApiError && error.status === 404
     ? `${subject}不可用，可能是运行已结束或记录不存在。`
@@ -99,7 +110,7 @@ export default function DispatchExplanation({ runId, index, version }: {
       {error} <button type="button" onClick={() => { setError(''); setAttempt(attempt + 1); }}>重试解释</button>
     </p>}
     {result && <>
-      <p className="explanation-summary">{result.summary}</p>
+      <Summary text={result.summary} />
       {result.limitations.length > 0 && <details className="explanation-limitations">
         <summary>解释范围</summary>
         <ul>{result.limitations.map((line) => <li key={line}>{line}</li>)}</ul>
