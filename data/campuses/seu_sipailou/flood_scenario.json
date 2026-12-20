@@ -1,0 +1,16 @@
+{
+  "scenario_id": "SEU-SPL-FLOOD-01",
+  "campus_id": "SEU-SPL-01",
+  "hazard_type": "flood",
+  "params": {
+    "rainfall_mm_h": 80,
+    "drain_mm_h": 10,
+    "caution_depth_m": 0.10,
+    "closure_depth_m": 0.30,
+    "catchment_factor": {"SEU-SPL-R00143-T003": 5},
+    "building_road": {"SEU-SPL-B00067": "SEU-SPL-R00143-T003"}
+  },
+  "duration_min": 60,
+  "step_min": 10,
+  "seed": 42
+}

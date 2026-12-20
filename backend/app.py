@@ -1,14 +1,16 @@
 from pathlib import Path
 import logging
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.campus import CampusDataError, DEFAULT_DATA, entity_schema, load_campus
+from backend.campus import CampusDataError, DEFAULT_DATA, entity_schema, load_campus, read_json
 from backend.simulation import FixtureSimulationProvider, RunStore, SimulationProvider
-from backend.dispatching import DispatchProvider, FixtureDispatchProvider
+from backend.dispatching import DispatchProvider, FixtureDispatchProvider, validate_inputs
 from backend.integration import IntegrationService
+from backend.explain import explain_dispatch
+from backend.road_access import load_access
 
 
 class CreateRun(BaseModel):
@@ -26,6 +28,15 @@ class DispatchRequest(VersionRequest):
     run_id: str = Field(min_length=1, strict=True)
     vehicles: list[dict]
     events: list[dict]
+
+
+class TimelineRequest(VersionRequest):
+    time_min: int = Field(ge=0, strict=True)
+
+
+class ReplanRequest(DispatchRequest):
+    previous_dispatch_index: int = Field(ge=0, strict=True)
+
 
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "cityrescue-api", "version": "0.1.0"}
@@ -72,7 +83,21 @@ def create_app(data_directory: Path = DEFAULT_DATA, simulation_provider: Simulat
     register("/api/v1/campus/graph", "graph", graph_schema)
 
     spatial_loader = lambda: load_campus(Path(data_directory))
-    store = RunStore(simulation_provider if simulation_provider is not None else FixtureSimulationProvider(Path(data_directory)), spatial_loader)
+    @application.get("/api/v1/campus/dispatch-inputs")
+    async def dispatch_inputs():
+        spatial = spatial_loader()
+        vehicles = read_json(Path(data_directory) / "vehicles.json")
+        events = read_json(Path(data_directory) / "events.json")
+        if not isinstance(vehicles, list) or not isinstance(events, list):
+            raise CampusDataError("invalid_dispatch_data", "Expected arrays of vehicles and events")
+        try:
+            validate_inputs(spatial, vehicles, events, allow_empty=True)
+        except HTTPException as exc:
+            raise CampusDataError("invalid_dispatch_data", "Invalid vehicle or event dataset") from exc
+        return {"vehicles": vehicles, "events": events}
+
+    store = RunStore(simulation_provider if simulation_provider is not None else FixtureSimulationProvider(Path(data_directory)),
+                     spatial_loader, access_loader=lambda spatial: load_access(Path(data_directory), spatial))
     # One store per app/worker. No global current run or implicit GET mutations.
     application.state.simulation_runs = store
 
@@ -128,6 +153,19 @@ def create_app(data_directory: Path = DEFAULT_DATA, simulation_provider: Simulat
     async def run_state(run_id: str):
         return store.get(run_id)
 
+    @application.get('/api/v1/simulation/runs/{run_id}/timeline')
+    async def run_timeline(run_id: str):
+        return store.timeline(run_id)
+
+    @application.get('/api/v1/simulation/runs/{run_id}/timeline/{time_min}')
+    async def preview_time(run_id: str, time_min: int):
+        return store.preview_time(run_id, time_min)
+
+    @application.post('/api/v1/simulation/runs/{run_id}/timeline',
+                      responses={**response(state_schema), 409: {'description': 'State version conflict'}})
+    async def switch_time(run_id: str, body: TimelineRequest):
+        return store.switch_time(run_id, body.time_min, body.state_version)
+
     @application.post('/api/v1/simulation/runs/{run_id}/roads/{road_id}/close')
     async def close_road(run_id: str, road_id: str, body: VersionRequest):
         return store.set_manual_closure(run_id, road_id, body.state_version, True)
@@ -140,15 +178,39 @@ def create_app(data_directory: Path = DEFAULT_DATA, simulation_provider: Simulat
     async def run_history(run_id: str):
         return store.history(run_id)
 
+    @application.get('/api/v1/simulation/runs/{run_id}/dispatches/{index}/explanation',
+                     responses=response(entity_schema('explain_result')))
+    async def dispatch_explanation(run_id: str, index: int):
+        evidence = store.dispatch_evidence(run_id, index)
+        prior_index = evidence['previous_dispatch_index']
+        previous = store.dispatch_evidence(run_id, prior_index) if prior_index is not None else None
+        return explain_dispatch(evidence, previous)
+
+    @application.get('/api/v1/simulation/runs/{run_id}/evidence/{evidence_id}')
+    async def dispatch_evidence(run_id: str, evidence_id: str):
+        return store.evidence(run_id, evidence_id)
+
     dispatcher = dispatch_provider if dispatch_provider is not None else FixtureDispatchProvider()
     integration = IntegrationService(store, spatial_loader, dispatcher)
     application.state.integration = integration
     dispatch_schema = {'type': 'object', 'required': ['provider', 'result'], 'properties': {
-        'provider': {'type': 'string'}, 'result': entity_schema('dispatch_result')}, 'additionalProperties': False}
+        'provider': {'type': 'string'}, 'result': entity_schema('dispatch_result'),
+        'unassigned_reasons': {'type': 'object', 'additionalProperties': {'type': 'string', 'minLength': 1}},
+    }, 'additionalProperties': False}
 
     @application.post('/api/v1/dispatch', responses=response(dispatch_schema))
     async def dispatch(body: DispatchRequest):
         return integration.dispatch(body.run_id, body.state_version, body.vehicles, body.events)
+
+    @application.post('/api/v1/dispatch/replan', responses={
+        **response(dispatch_schema),
+        409: {'description': 'State version or historical dispatch conflict'},
+        501: {'description': 'The configured provider does not support active replanning'},
+    })
+    async def replan(body: ReplanRequest):
+        return integration.dispatch(body.run_id, body.state_version, body.vehicles, body.events,
+                                    previous_dispatch_index=body.previous_dispatch_index)
+
     return application
 
 
